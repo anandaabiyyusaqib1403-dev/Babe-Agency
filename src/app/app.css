@@ -868,21 +868,6 @@
   margin-top: var(--space-5);
 }
 
-.login-back-link {
-  display: block;
-  min-height: 40px;
-  margin: var(--space-3) auto 0;
-  padding: var(--space-2) var(--space-3);
-  border: 0;
-  background: transparent;
-  color: var(--color-brand-700);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  text-align: center;
-  text-decoration: underline;
-  text-underline-offset: 0.15em;
-}
-
 .login-recovery-link {
   margin-top: var(--space-3);
   color: var(--color-brand-700);
