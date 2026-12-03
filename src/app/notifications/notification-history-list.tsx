@@ -10,6 +10,9 @@ import {
   type NotificationHistoryStatus,
 } from "@/lib/notification-history";
 
+type NotificationDateRange = "all" | "today" | "7days" | "30days";
+type NotificationSort = "newest" | "oldest";
+
 const typeLabels: Record<string, string> = {
   task_created: "Tugas baru",
   task_assigned: "Penugasan tugas",
@@ -37,24 +40,84 @@ const categoryOptions: Array<{ value: NotificationHistoryCategoryFilter; label: 
   { value: "other", label: "Lainnya" },
 ];
 
+const dateRangeOptions: Array<{ value: NotificationDateRange; label: string }> = [
+  { value: "all", label: "Semua waktu" },
+  { value: "today", label: "Hari ini" },
+  { value: "7days", label: "7 hari terakhir" },
+  { value: "30days", label: "30 hari terakhir" },
+];
+
+const sortOptions: Array<{ value: NotificationSort; label: string }> = [
+  { value: "newest", label: "Terbaru" },
+  { value: "oldest", label: "Terlama" },
+];
+
 const dateOptions: Intl.DateTimeFormatOptions = {
   dateStyle: "medium",
   timeStyle: "short",
   timeZone: "Asia/Jakarta",
 };
 
+function isWithinDateRange(createdAt: string, range: NotificationDateRange, now: number) {
+  if (range === "all") return true;
+
+  const timestamp = Date.parse(createdAt);
+  if (!Number.isFinite(timestamp)) return false;
+
+  if (range === "today") {
+    const jakartaDate = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Jakarta",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(now);
+    const notificationDate = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Jakarta",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(timestamp);
+    return jakartaDate === notificationDate;
+  }
+
+  const duration = range === "7days" ? 7 : 30;
+  return timestamp >= now - duration * 24 * 60 * 60 * 1000 && timestamp <= now;
+}
+
 export function NotificationHistoryList({ history }: { history: NotificationHistoryEntry[] }) {
   const { locale, t } = useLocale();
   const [status, setStatus] = useState<NotificationHistoryStatus>("all");
   const [category, setCategory] = useState<NotificationHistoryCategoryFilter>("all");
+  const [dateRange, setDateRange] = useState<NotificationDateRange>("all");
+  const [sort, setSort] = useState<NotificationSort>("newest");
   const [query, setQuery] = useState("");
-  const visibleHistory = useMemo(
-    () => filterNotificationHistory(history, { status, category, query }),
-    [history, status, category, query],
-  );
   const unreadCount = history.filter(notification => !notification.isRead).length;
+  const readCount = history.length - unreadCount;
   const dateFormatter = new Intl.DateTimeFormat(locale === "id" ? "id-ID" : "en-US", dateOptions);
-  const hasActiveFilters = status !== "all" || category !== "all" || Boolean(query.trim());
+
+  const visibleHistory = useMemo(() => {
+    const now = Date.now();
+    const filtered = filterNotificationHistory(history, { status, category, query })
+      .filter(notification => isWithinDateRange(notification.createdAt, dateRange, now));
+
+    return filtered.sort((left, right) => {
+      const difference = Date.parse(left.createdAt) - Date.parse(right.createdAt);
+      return sort === "newest" ? -difference : difference;
+    });
+  }, [history, status, category, dateRange, sort, query]);
+
+  const hasActiveFilters = status !== "all"
+    || category !== "all"
+    || dateRange !== "all"
+    || Boolean(query.trim());
+
+  function resetFilters() {
+    setStatus("all");
+    setCategory("all");
+    setDateRange("all");
+    setSort("newest");
+    setQuery("");
+  }
 
   if (!history.length) {
     return (
@@ -76,7 +139,7 @@ export function NotificationHistoryList({ history }: { history: NotificationHist
             </svg>
           </span>
           <div>
-            <p>{t("Riwayat notifikasi untuk akun yang sedang masuk.")}</p>
+            <p>{t("Ringkasan aktivitas notifikasi akun ini.")}</p>
             <strong>{unreadCount} {t("belum dibaca")}</strong>
           </div>
         </div>
@@ -84,7 +147,8 @@ export function NotificationHistoryList({ history }: { history: NotificationHist
           {statusOptions.map(option => {
             const count = option.value === "all"
               ? history.length
-              : history.filter(notification => option.value === "unread" ? !notification.isRead : notification.isRead).length;
+              : option.value === "unread" ? unreadCount : readCount;
+
             return (
               <button
                 className="notification-history-stat"
@@ -114,7 +178,7 @@ export function NotificationHistoryList({ history }: { history: NotificationHist
               id="notification-search"
               value={query}
               maxLength={120}
-              placeholder={t("Cari judul atau isi notifikasi")}
+              placeholder={t("Cari judul, isi, atau aktivitas notifikasi")}
               onChange={event => setQuery(event.target.value)}
             />
             {query && (
@@ -132,7 +196,29 @@ export function NotificationHistoryList({ history }: { history: NotificationHist
           </span>
         </div>
 
+        <div className="notification-history-filter-grid">
+          <label className="notification-history-select-field">
+            <span>{t("Status")}</span>
+            <select value={status} onChange={event => setStatus(event.target.value as NotificationHistoryStatus)}>
+              {statusOptions.map(option => <option key={option.value} value={option.value}>{t(option.label === "Semua" ? "Semua status" : option.label)}</option>)}
+            </select>
+          </label>
+          <label className="notification-history-select-field">
+            <span>{t("Periode")}</span>
+            <select value={dateRange} onChange={event => setDateRange(event.target.value as NotificationDateRange)}>
+              {dateRangeOptions.map(option => <option key={option.value} value={option.value}>{t(option.label)}</option>)}
+            </select>
+          </label>
+          <label className="notification-history-select-field">
+            <span>{t("Urutkan")}</span>
+            <select value={sort} onChange={event => setSort(event.target.value as NotificationSort)}>
+              {sortOptions.map(option => <option key={option.value} value={option.value}>{t(option.label)}</option>)}
+            </select>
+          </label>
+        </div>
+
         <div className="notification-history-categories" role="group" aria-label={t("Filter kategori")}>
+          <span className="notification-history-category-label">{t("Kategori")}</span>
           {categoryOptions.map(option => (
             <button
               className="notification-history-category"
@@ -151,19 +237,13 @@ export function NotificationHistoryList({ history }: { history: NotificationHist
         <p aria-live="polite" aria-atomic="true">
           <strong>{visibleHistory.length}</strong> {t("dari")} {history.length} {t("notifikasi")}
         </p>
-        {hasActiveFilters && (
-          <button
-            type="button"
-            className="notification-history-reset"
-            onClick={() => {
-              setStatus("all");
-              setCategory("all");
-              setQuery("");
-            }}
-          >
-            {t("Hapus filter")}
-          </button>
-        )}
+        <div className="notification-history-results-actions">
+          {hasActiveFilters && (
+            <button type="button" className="notification-history-reset" onClick={resetFilters}>
+              {t("Reset filter")}
+            </button>
+          )}
+        </div>
       </div>
 
       {visibleHistory.length ? (
