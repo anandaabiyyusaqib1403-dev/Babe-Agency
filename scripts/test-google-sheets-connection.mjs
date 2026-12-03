@@ -153,10 +153,10 @@ export async function runGoogleSheetsConnectionTest() {
           "",
           "",
           "TEST ONLY",
-          "TEST-BABE — Sheets connection check (do not send)",
+          "TEST-BABE - Sheets connection check (do not send)",
           "TEST ONLY. No reminder or email. Zapier must be paused for this test.",
           new Date().toISOString(),
-          "TEST ONLY — NOT AN EMAIL REMINDER",
+          "TEST ONLY - NOT AN EMAIL REMINDER",
         ];
         const appendUrl = `${valuesBase}/${rangeUrl("A:L")}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS&includeValuesInResponse=true`;
         const result = await fetchJson(appendUrl, {

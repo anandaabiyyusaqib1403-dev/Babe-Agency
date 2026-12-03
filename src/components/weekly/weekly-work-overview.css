@@ -1,0 +1,690 @@
+.ww-dashboard {
+  --ww-green: #174f3b;
+  --ww-dark: #103d2d;
+  --ww-border: #e3eae4;
+  --ww-text: #26352d;
+  --ww-muted: #829087;
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1.3rem;
+  color: var(--ww-text);
+}
+
+.ww-header,
+.ww-panel-header,
+.ww-metric-top,
+.ww-deadline-item,
+.ww-deadline-right,
+.ww-workload-person,
+.ww-footer {
+  display: flex;
+  align-items: center;
+}
+
+.ww-header,
+.ww-panel-header,
+.ww-footer {
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.ww-header h1,
+.ww-panel-header h2,
+.ww-panel-header p {
+  margin: 0;
+}
+
+.ww-header h1 {
+  color: var(--ww-green);
+  font-size: 1.55rem;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+
+.ww-header p,
+.ww-panel-header p {
+  margin-top: 0.4rem;
+  color: var(--ww-muted);
+  font-size: 0.75rem;
+  line-height: 1.6;
+}
+
+.ww-eyebrow {
+  display: block;
+  margin-bottom: 0.45rem;
+  color: #718477;
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.ww-month {
+  display: flex;
+  min-height: 2.6rem;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0 0.85rem;
+  border: 1px solid var(--ww-border);
+  border-radius: 0.6rem;
+  background: #fff;
+  color: #46564b;
+  font-size: 0.7rem;
+  font-weight: 650;
+}
+
+.ww-metrics {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.ww-metric {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--ww-border);
+  border-radius: 0.7rem;
+  background: #fff;
+}
+
+.ww-metric.green {
+  border-color: #dbe8dd;
+  background: #f1f6f1;
+}
+
+.ww-metric-top {
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: #68776c;
+  font-size: 0.65rem;
+  font-weight: 650;
+}
+
+.ww-metric.green .ww-metric-top svg,
+.ww-metric.sage .ww-metric-top svg {
+  color: var(--ww-green);
+}
+
+.ww-metric.neutral .ww-metric-top svg {
+  color: #849188;
+}
+
+.ww-metric.red .ww-metric-top svg {
+  color: #b45e50;
+}
+
+.ww-metric > strong {
+  display: block;
+  margin-top: 0.85rem;
+  color: var(--ww-dark);
+  font-size: 1.8rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.ww-metric-description {
+  display: block;
+  margin-top: 0.55rem;
+  color: #909c92;
+  font-size: 0.62rem;
+}
+
+.ww-main-grid,
+.ww-secondary-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(17.5rem, 0.85fr);
+  gap: 0.9rem;
+}
+
+.ww-secondary-grid {
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+}
+
+.ww-panel {
+  min-width: 0;
+  padding: 1.3rem;
+  border: 1px solid var(--ww-border);
+  border-radius: 0.75rem;
+  background: #fff;
+}
+
+.ww-panel-header {
+  align-items: flex-start;
+  margin-bottom: 1.15rem;
+}
+
+.ww-panel-header h2 {
+  color: #304537;
+  font-size: 0.95rem;
+  font-weight: 750;
+  letter-spacing: -0.015em;
+}
+
+.ww-chart {
+  width: 100%;
+  height: 14.5rem;
+  min-width: 0;
+}
+
+.ww-chart-legend {
+  display: flex;
+  gap: 1.1rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid #edf1ed;
+}
+
+.ww-chart-legend span,
+.ww-status-legend > div > span {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: #718076;
+  font-size: 0.65rem;
+}
+
+.ww-chart-legend i,
+.ww-status-legend i {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  flex: 0 0 auto;
+  border-radius: 0.2rem;
+}
+
+.legend-completed {
+  background: #174f3b;
+}
+
+.legend-remaining {
+  background: #dce8de;
+}
+
+.ww-donut {
+  position: relative;
+  width: 100%;
+  height: 12rem;
+}
+
+.ww-donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  pointer-events: none;
+}
+
+.ww-donut-center strong {
+  color: var(--ww-dark);
+  font-size: 1.7rem;
+}
+
+.ww-donut-center span {
+  margin-top: 0.2rem;
+  color: #87938a;
+  font-size: 0.65rem;
+}
+
+.ww-status-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid #edf1ed;
+}
+
+.ww-status-legend > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.ww-status-legend strong {
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ww-progress-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0.9rem 0 1rem;
+}
+
+.ww-progress-summary > div:first-child strong,
+.ww-progress-summary > div:first-child span {
+  display: block;
+}
+
+.ww-progress-summary > div:first-child strong {
+  color: var(--ww-green);
+  font-size: 2.1rem;
+  letter-spacing: -0.05em;
+}
+
+.ww-progress-summary > div:first-child span {
+  margin-top: 0.25rem;
+  color: var(--ww-muted);
+  font-size: 0.65rem;
+}
+
+.ww-progress-ring {
+  position: relative;
+  width: 4.75rem;
+  height: 4.75rem;
+  flex: 0 0 auto;
+}
+
+.ww-progress-ring svg {
+  width: 100%;
+  height: 100%;
+}
+
+.ww-progress-ring > span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--ww-green);
+  font-size: 0.75rem;
+  font-weight: 750;
+}
+
+.ww-progress-track,
+.ww-week-track,
+.ww-workload-track {
+  overflow: hidden;
+  border-radius: 2rem;
+  background: #e9efe9;
+}
+
+.ww-progress-track {
+  height: 0.45rem;
+}
+
+.ww-progress-track > div,
+.ww-week-track > div,
+.ww-workload-track > div {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ww-green);
+  transition: width 0.35s ease;
+}
+
+.ww-progress-foot {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.6rem;
+  color: var(--ww-muted);
+  font-size: 0.65rem;
+}
+
+.ww-week-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  margin-top: 1.3rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid #edf1ed;
+}
+
+.ww-week-row {
+  display: grid;
+  grid-template-columns: 3.2rem minmax(0, 1fr) 2.4rem;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.ww-week-row > span,
+.ww-week-row > strong {
+  color: #66756b;
+  font-size: 0.65rem;
+}
+
+.ww-week-track {
+  height: 0.38rem;
+}
+
+.ww-week-track > div {
+  background: #71947a;
+}
+
+.ww-week-row > strong {
+  text-align: right;
+}
+
+.ww-count {
+  display: grid;
+  min-width: 1.8rem;
+  height: 1.8rem;
+  place-items: center;
+  padding: 0 0.4rem;
+  border-radius: 2rem;
+  background: #eaf2ec;
+  color: var(--ww-green);
+  font-size: 0.7rem;
+  font-weight: 750;
+}
+
+.ww-deadline-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.ww-deadline-item {
+  width: 100%;
+  gap: 0.65rem;
+  padding: 0.8rem 0;
+  border: 0;
+  border-bottom: 1px solid #edf1ed;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ww-deadline-item:last-child {
+  border-bottom: 0;
+}
+
+.ww-deadline-item:hover .ww-deadline-info strong {
+  color: var(--ww-green);
+}
+
+.ww-deadline-item:focus-visible,
+.ww-overdue-alert button:focus-visible,
+.ww-footer button:focus-visible {
+  outline: 2px solid #6d9474;
+  outline-offset: 3px;
+}
+
+.ww-deadline-item:disabled {
+  cursor: default;
+}
+
+.ww-deadline-date {
+  display: grid;
+  width: 2.2rem;
+  height: 2.2rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 0.55rem;
+  background: #edf4ee;
+  color: var(--ww-green);
+}
+
+.ww-deadline-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.ww-deadline-info strong,
+.ww-deadline-info > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ww-deadline-info strong {
+  color: #34483a;
+  font-size: 0.65rem;
+}
+
+.ww-deadline-info > span {
+  margin-top: 0.3rem;
+  color: #89958b;
+  font-size: 0.58rem;
+}
+
+.ww-deadline-right {
+  flex: 0 0 auto;
+  gap: 0.25rem;
+  color: #77877b;
+  font-size: 0.58rem;
+}
+
+.ww-overdue-alert {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.85rem;
+  padding: 0.8rem;
+  border: 1px solid #f0dfd8;
+  border-radius: 0.55rem;
+  background: #fcf4f1;
+  color: #a95345;
+}
+
+.ww-overdue-alert > svg {
+  flex: 0 0 auto;
+}
+
+.ww-overdue-alert > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.ww-overdue-alert strong,
+.ww-overdue-alert span {
+  display: block;
+}
+
+.ww-overdue-alert strong {
+  font-size: 0.65rem;
+}
+
+.ww-overdue-alert span {
+  margin-top: 0.25rem;
+  color: #a77a72;
+  font-size: 0.58rem;
+}
+
+.ww-overdue-alert button,
+.ww-footer button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3rem 0.4rem;
+  border: 0;
+  background: transparent;
+  color: var(--ww-green);
+  font: inherit;
+  font-size: 0.65rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ww-overdue-alert button {
+  color: #a95345;
+}
+
+.ww-overdue-alert button:disabled,
+.ww-footer button:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+
+.ww-workload {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.ww-workload-row {
+  display: grid;
+  display: grid;
+  grid-template-columns: minmax(8.75rem, 0.8fr) minmax(4.4rem, 1fr) auto;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.ww-workload-person {
+  min-width: 0;
+  gap: 0.55rem;
+}
+
+.ww-avatar {
+  display: grid;
+  width: 2.05rem;
+  height: 2.05rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: #eaf2ec;
+  color: var(--ww-green);
+  font-size: 0.65rem;
+  font-weight: 750;
+}
+
+.ww-workload-person strong {
+  overflow: hidden;
+  font-size: 0.65rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ww-workload-track {
+  height: 0.45rem;
+}
+
+.ww-workload-track > div {
+  background: #6e9578;
+}
+
+.ww-workload-numbers {
+  text-align: right;
+}
+
+.ww-workload-numbers strong,
+.ww-workload-numbers span {
+  display: block;
+}
+
+.ww-workload-numbers strong {
+  font-size: 0.65rem;
+}
+
+.ww-workload-numbers span {
+  margin-top: 0.25rem;
+  color: #8b968d;
+  font-size: 0.58rem;
+}
+
+.ww-empty {
+  display: flex;
+  min-height: 10.5rem;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 1.25rem;
+  border: 1px dashed #dce6dd;
+  border-radius: 0.6rem;
+  color: #8a998e;
+  text-align: center;
+}
+
+.ww-empty strong {
+  color: #45574a;
+  font-size: 0.75rem;
+}
+
+.ww-empty span {
+  max-width: 14rem;
+  font-size: 0.65rem;
+  line-height: 1.6;
+}
+
+.ww-footer {
+  color: #8a968c;
+  font-size: 0.65rem;
+}
+
+.ww-footer button {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 1050px) {
+  .ww-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .ww-main-grid,
+  .ww-secondary-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 650px) {
+  .ww-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .ww-header h1 {
+    font-size: 1.35rem;
+  }
+
+  .ww-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
+  }
+
+  .ww-metric {
+    padding: 0.8rem;
+  }
+
+  .ww-metric > strong {
+    font-size: 1.55rem;
+  }
+
+  .ww-panel {
+    padding: 1rem;
+  }
+
+  .ww-chart {
+    height: 13rem;
+  }
+
+  .ww-workload-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.6rem;
+  }
+
+  .ww-workload-track {
+    display: none;
+  }
+
+  .ww-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 380px) {
+  .ww-metric {
+    padding: 0.65rem;
+  }
+
+  .ww-metric-top {
+    font-size: 0.58rem;
+  }
+
+  .ww-deadline-right {
+    font-size: 0.53rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ww-dashboard *,
+  .ww-dashboard *::before,
+  .ww-dashboard *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

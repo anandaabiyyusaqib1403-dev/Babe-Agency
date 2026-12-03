@@ -88,19 +88,19 @@ Keep account status and invitation state conceptually distinct. The requested la
 
 Allowed transitions: `INVITED → ACTIVE | INVITATION_EXPIRED | DEACTIVATED`; `INVITATION_EXPIRED → INVITED | DEACTIVATED`; `ACTIVE → SUSPENDED | DEACTIVATED`; `SUSPENDED → ACTIVE | DEACTIVATED`; `DEACTIVATED → INVITED` only through a new admin-approved invitation. Invitation expiry is computed from server time and cannot be extended by resubmitting an old token. Role changes do not alter account status.
 
-## Initial roster (proposal only)
+## Initial roster and approved owner mapping
 
-The initial list below is an **unprovisioned proposed registry**. Do not create Supabase Auth users, membership rows or invites from this documentation.
+The requester confirmed on 2026-11-08 that Imam Gunawan's and Ananda Abiyyu Saqib's accounts are active. Imam's signed-in app session was observed; Abiyyu's membership was not independently verified. Do not create Auth users, memberships or invitations from this roster.
 
 | Name | Email | Requested role | Provisioning |
 |---|---|---|---|
-| Imam Gunawan | imamgunawan@guru.smk.belajar.id | `HEAD_OF_AGENCY` | Not created |
-| Ananda Abiyyu Saqib | anandaabiyyusaqib1403@gmail.com | `DEVELOPER` | Not created |
+| Imam Gunawan | imamgunawan@guru.smk.belajar.id | `owner` | Active app session; owner update pending |
+| Ananda Abiyyu Saqib | anandaabiyyusaqib1403@gmail.com | `owner` | Active per requester; membership not independently verified |
 | Ahmad Ziyad Radyatma | ahmadradiyatma@gmail.com | `AGENCY_MEMBER` | Not created |
 | Farrizqi Ichsan Maulana | farrizqiichsanm@gmail.com | `AGENCY_MEMBER` | Not created |
 | Sayyidina Rhafa Putra Hidayat | hidayatrhafa@gmail.com | `AGENCY_MEMBER` | Not created |
 
-Assign roles through the approved mapping in `authorization-model.md`; do not equate `HEAD_OF_AGENCY` with the current database `owner` privilege without an explicit owner decision. `babeagency.id@gmail.com` is contact-only.
+On 2026-11-08, the requester explicitly approved both named accounts for the workspace `owner` role. This approval has not yet been applied to the database. Use [the guarded SQL assignment](../database/approved-owner-role-assignment.sql) through an authorized Supabase SQL Editor session; it aborts unless both target accounts have active memberships. Finance permissions remain separately governed. `babeagency.id@gmail.com` is contact-only.
 
 ## Implementation prerequisites
 

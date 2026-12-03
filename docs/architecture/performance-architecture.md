@@ -7,6 +7,7 @@
 - Select hanya kolom yang dibutuhkan page. Hindari `select *` untuk overview dan daftar.
 - Gunakan joins/batched queries atau RPC agregasi untuk menghindari N+1. Jangan mengambil semua clients/content lalu melakukan filter/agregasi di browser.
 - Dashboard agregasi dipagari rentang tanggal, client scope, dan role. Cache hanya data yang tidak personal/finance-sensitive dan memiliki invalidation rules eksplisit.
+- Ringkasan task dan workload menggunakan agregasi SQL yang menjaga RLS; daftar task tetap dipaginasi dan hanya mengambil kolom yang dirender.
 - Query error dibedakan dari hasil kosong; halaman memiliki loading/error/empty state tanpa fallback yang menyembunyikan kegagalan.
 
 ## Indexing dan PostgreSQL

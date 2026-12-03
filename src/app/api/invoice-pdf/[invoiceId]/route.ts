@@ -1,10 +1,15 @@
 import { NextResponse } from "next/server";
 import { getActiveWorkspaceContext } from "@/lib/workspace-access";
 import { getGoogleDriveAccessToken } from "@/lib/google-drive";
+import { getUserFinancePermissions, hasFinanceCapability } from "@/lib/finance";
 
 export async function GET(request:Request,{params}:{params:Promise<{invoiceId:string}>}){
   const ctx=await getActiveWorkspaceContext();if(!ctx)return NextResponse.json({error:"unauthorized"},{status:401});
   const {invoiceId}=await params;
+  const permissions=await getUserFinancePermissions(ctx.supabase,ctx.user.id);
+  if(permissions.status!=="success")return NextResponse.json({error:"finance_permission_check_failed"},{status:503});
+  if(!hasFinanceCapability(permissions.permissions,"finance.read"))return NextResponse.json({error:"finance_read_permission_required"},{status:403});
+  if(!hasFinanceCapability(permissions.permissions,"finance.report.export"))return NextResponse.json({error:"finance_report_export_permission_required"},{status:403});
   const [{data:invoice},{data:job}]=await Promise.all([
     ctx.supabase.from("invoices").select("id,invoice_number,status,pdf_drive_file_id").eq("id",invoiceId).maybeSingle(),
     ctx.supabase.from("report_pdf_jobs").select("status,file_path,last_error").eq("invoice_id",invoiceId).maybeSingle(),

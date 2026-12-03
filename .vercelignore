@@ -1,0 +1,11 @@
+recovered-all-sources/
+yang harus dipelajari/
+.idea-bank-qa/
+.portfolio-qa/
+.env*
+.upload-chunk-*.tmp
+.upload-manifest.tmp
+.tree-manifest.tmp
+.upload-chunk-*.tmp
+.upload-manifest.tmp
+.tree-manifest.tmp

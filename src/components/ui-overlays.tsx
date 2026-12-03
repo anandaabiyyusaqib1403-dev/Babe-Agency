@@ -14,10 +14,38 @@ function useDialogFocus(open: boolean, containerRef: RefObject<HTMLElement | nul
     if (!open) return;
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const container = containerRef.current;
-    const getFocusable = () => container?.querySelectorAll<HTMLElement>(
-      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    );
-    (getFocusable()?.[0] ?? container)?.focus();
+    const overlay = container?.closest<HTMLElement>(".ui-overlay");
+    const scrollRegions = [...document.querySelectorAll<HTMLElement>('.main-area > .page-content')];
+    const previousOverflow = scrollRegions.map(region => region.style.overflow);
+    const previousBodyOverflow = document.body.style.overflow;
+    const inertedSiblings: { element: HTMLElement; wasInert: boolean }[] = [];
+
+    if (overlay) {
+      let branch: HTMLElement = overlay;
+      while (branch.parentElement) {
+        const parent = branch.parentElement;
+        for (const sibling of parent.children) {
+          if (sibling instanceof HTMLElement && sibling !== branch) {
+            inertedSiblings.push({ element: sibling, wasInert: sibling.inert });
+            sibling.inert = true;
+          }
+        }
+        if (parent === document.body) break;
+        branch = parent;
+      }
+    }
+
+    document.body.style.overflow = "hidden";
+    scrollRegions.forEach(region => { region.style.overflow = 'hidden'; });
+    const getFocusable = () => [...(container?.querySelectorAll<HTMLElement>(
+      'a[href], button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), summary, [contenteditable="true"], [tabindex]:not([tabindex="-1"])',
+    ) ?? [])].filter(element => {
+      if (element.closest('[hidden], [inert], [aria-hidden="true"]') || element.getClientRects().length === 0) return false;
+      const style = window.getComputedStyle(element);
+      return style.visibility !== "hidden" && style.display !== "none";
+    });
+    const focusable = getFocusable();
+    (focusable.find(element => element.hasAttribute("autofocus")) ?? focusable[0] ?? container)?.focus({ preventScroll: true });
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
@@ -33,7 +61,10 @@ function useDialogFocus(open: boolean, containerRef: RefObject<HTMLElement | nul
       }
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
+      if (!container?.contains(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && document.activeElement === first) {
         event.preventDefault();
         last.focus();
       } else if (!event.shiftKey && document.activeElement === last) {
@@ -45,6 +76,9 @@ function useDialogFocus(open: boolean, containerRef: RefObject<HTMLElement | nul
     document.addEventListener("keydown", handleKeyDown);
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
+      scrollRegions.forEach((region,index) => { region.style.overflow = previousOverflow[index]; });
+      document.body.style.overflow = previousBodyOverflow;
+      inertedSiblings.forEach(({ element, wasInert }) => { element.inert = wasInert; });
       previousFocus?.focus();
     };
   }, [open, containerRef]);
@@ -69,7 +103,7 @@ export function Dialog({ open, title, children, onClose }: OverlayProps) {
   </div>;
 }
 
-export function Drawer({ open, title, children, onClose }: OverlayProps) {
+export function Drawer({ open, title, children, onClose, closeLabel = "Close" }: OverlayProps & { closeLabel?: string }) {
   const titleId = useId();
   const drawerRef = useRef<HTMLElement>(null);
   useDialogFocus(open, drawerRef, onClose);
@@ -79,7 +113,7 @@ export function Drawer({ open, title, children, onClose }: OverlayProps) {
     <aside ref={drawerRef} className="ui-drawer" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
       <header className="ui-drawer-header">
         <h2 id={titleId}>{title}</h2>
-        <Button variant="quiet" aria-label="Close drawer" onClick={onClose}>Close</Button>
+        <Button variant="quiet" aria-label={closeLabel} onClick={onClose}>{closeLabel}</Button>
       </header>
       {children}
     </aside>
@@ -88,6 +122,7 @@ export function Drawer({ open, title, children, onClose }: OverlayProps) {
 
 export function ConfirmationDialog({
   open,
+  pending = false,
   title,
   children,
   onCancel,
@@ -96,6 +131,7 @@ export function ConfirmationDialog({
   cancelLabel = "Cancel",
 }: {
   open: boolean;
+  pending?: boolean;
   title: string;
   children: ReactNode;
   onCancel: () => void;
@@ -113,8 +149,8 @@ export function ConfirmationDialog({
       <header className="ui-dialog-header"><h2 id={titleId}>{title}</h2></header>
       <div>{children}</div>
       <div className="ui-confirm-actions">
-        <Button onClick={onCancel}>{cancelLabel}</Button>
-        <Button variant="primary" className="ui-button-danger" onClick={onConfirm}>{confirmLabel}</Button>
+        <Button onClick={onCancel} disabled={pending}>{cancelLabel}</Button>
+        <Button variant="primary" className="ui-button-danger" onClick={onConfirm} loading={pending} disabled={pending}>{confirmLabel}</Button>
       </div>
     </section>
   </div>;
@@ -162,7 +198,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   return <ToastContext.Provider value={{ notify }}>
     {children}
-    <div className="ui-toast-region" aria-label="Notifications" aria-live="polite">
+    <div className="ui-toast-region" aria-label="Notifications" aria-live="polite" suppressHydrationWarning>
       {toasts.map(toast => <Toast key={toast.id} tone={toast.tone} duration={toast.duration} onClose={() => dismiss(toast.id)}>{toast.message}</Toast>)}
     </div>
   </ToastContext.Provider>;

@@ -1,0 +1,400 @@
+.container {
+  --green: #174f3b;
+  --dark: #103d2d;
+  --sage: #eaf2ec;
+  --border: #e3eae4;
+  --muted: #829087;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+  min-width: 0;
+  color: #29392f;
+}
+
+.container *,
+.container *::before,
+.container *::after {
+  box-sizing: border-box;
+}
+
+.pageHeader,
+.headerActions,
+.saveStatus,
+.sectionHeader,
+.sectionTitle,
+.referenceHeading,
+.referenceCardHeading,
+.urlInput,
+.footer {
+  display: flex;
+  align-items: center;
+}
+
+.pageHeader {
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.eyebrow {
+  color: #718477;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .08em;
+}
+
+.pageHeader h2 {
+  margin: 7px 0 5px;
+  color: var(--dark);
+  font-size: clamp(22px, 2vw, 25px);
+  font-weight: 700;
+  letter-spacing: -.4px;
+}
+
+.pageHeader p,
+.sectionHeader p,
+.referenceHeading p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.pageHeader .requiredNote {
+  margin-top: 8px;
+  color: #718477;
+  font-size: 11px;
+}
+
+.headerActions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  padding-top: 4px;
+}
+
+.saveStatus {
+  gap: 6px;
+  color: #87948a;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.isSaved {
+  color: #39775a;
+}
+
+.primaryButton,
+.secondaryButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 6px;
+  font-family: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background .2s, border-color .2s;
+}
+
+.primaryButton {
+  min-height: 42px;
+  padding: 0 16px;
+  border: 1px solid var(--green);
+  background: var(--green);
+  color: white;
+  font-size: 12px;
+}
+
+.primaryButton:hover:not(:disabled) {
+  background: var(--dark);
+}
+
+.primaryButton:disabled {
+  opacity: .65;
+  cursor: not-allowed;
+}
+
+.secondaryButton {
+  min-height: 34px;
+  padding: 0 11px;
+  border: 1px solid #d5e0d7;
+  background: white;
+  color: var(--green);
+  font-size: 11px;
+}
+
+.secondaryButton:hover {
+  background: var(--sage);
+}
+
+.section {
+  min-width: 0;
+  padding: 20px 0 0;
+  border-top: 1px solid var(--border);
+}
+
+.sectionHeader {
+  display: block;
+  margin-bottom: 16px;
+}
+
+.sectionTitle {
+  display: block;
+}
+
+.sectionTitle h3 {
+  margin: 0;
+  color: #273c2e;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.sectionHeader p {
+  margin-top: 5px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 20px;
+  min-width: 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 6px;
+  color: #415448;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.field.full {
+  grid-column: 1 / -1;
+}
+
+.field input,
+.field textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 10px 11px;
+  border: 1px solid #d3ded5;
+  border-radius: 6px;
+  outline: none;
+  background: white;
+  color: #34473a;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.65;
+  transition: border-color .2s, box-shadow .2s;
+}
+
+.field textarea {
+  min-height: 84px;
+  resize: vertical;
+}
+
+.field input:focus,
+.field textarea:focus {
+  border-color: var(--green);
+  box-shadow: 0 0 0 2px rgba(23, 79, 59, .08);
+}
+
+.field input::placeholder,
+.field textarea::placeholder {
+  color: #a1aaa3;
+  font-weight: 400;
+}
+
+.required {
+  color: #b35a4c;
+}
+
+.referenceGroup {
+  min-width: 0;
+}
+
+.referenceHeading {
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.referenceHeading h4 {
+  margin: 0;
+  color: #34473a;
+  font-size: 12px;
+}
+
+.referenceHeading p {
+  margin-top: 5px;
+  font-size: 10px;
+}
+
+.emptyReference {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 14px;
+  border: 1px solid #e3eae4;
+  border-radius: 6px;
+  background: #fafcfb;
+  color: #91a095;
+}
+
+.emptyReference strong {
+  color: #53665a;
+  font-size: 12px;
+}
+
+.emptyReference > span {
+  font-size: 11px;
+}
+
+.referenceList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.referenceCard {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #fafcfb;
+}
+
+.referenceCardHeading {
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.referenceCardHeading > span {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: var(--sage);
+  color: var(--green);
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.referenceCardHeading strong {
+  flex: 1;
+  color: #405448;
+  font-size: 11px;
+}
+
+.iconButton {
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #a16c63;
+  cursor: pointer;
+}
+
+.iconButton:hover {
+  background: #f9edeb;
+}
+
+.urlInput {
+  gap: 5px;
+}
+
+.urlInput input {
+  flex: 1;
+}
+
+.urlInput a {
+  display: grid;
+  place-items: center;
+  flex: 0 0 35px;
+  height: 35px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: var(--green);
+}
+
+.divider {
+  height: 1px;
+  margin: 23px 0;
+  background: var(--border);
+}
+
+.error {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid #efd7d2;
+  border-radius: 8px;
+  background: #fff8f6;
+  color: #a34e43;
+  font-size: 11px;
+}
+
+.footer {
+  justify-content: flex-end;
+  gap: 15px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 700px) {
+  .pageHeader {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .headerActions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .field.full {
+    grid-column: auto;
+  }
+
+  .footer {
+    justify-content: flex-start;
+  }
+
+  .footer .primaryButton {
+    width: 100%;
+  }
+}
+
+@media (max-width: 400px) {
+  .container {
+    gap: 14px;
+  }
+
+  .sectionTitle h3 {
+    font-size: 15px;
+  }
+}

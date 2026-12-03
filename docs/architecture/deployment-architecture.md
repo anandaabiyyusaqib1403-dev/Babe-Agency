@@ -46,7 +46,7 @@ Web dan worker boleh berbagi source modules, namun deploy/restart/scaling terpis
 
 Pisahkan environment names untuk local/staging/production. Web hanya menerima public Supabase URL/key dan server secrets yang benar-benar dipakai route; worker menerima Supabase service role dan Google OAuth secrets. Secret tidak disalin ke client build, log, docs, build artifact, atau Git. Rotasi/incident runbook wajib.
 
-Variables yang terlihat pada source termasuk Supabase URL/public key, service role, Google Drive OAuth client/secret/refresh token/folder ID, Sheets IDs/credentials, app URL, dan worker poll interval. Lengkapi `.env.example` dengan nama, tujuan, runtime, dan status required/optional setelah package baseline dipulihkan; tanpa nilai kredensial.
+Variables yang terlihat pada source termasuk Supabase URL/public key, service role, Google Drive OAuth client/secret/refresh token/folder ID, Sheets IDs/credentials, app URL, dan worker poll interval. Web Push juga memerlukan VAPID public/private key, subject, public browser key, serta bearer secret untuk endpoint manual. VAPID private key dan bearer secret tetap server-only; VAPID public key harus tersedia saat membangun web bundle.
 
 ## Database migration operations
 
@@ -59,7 +59,7 @@ Variables yang terlihat pada source termasuk Supabase URL/public key, service ro
 ## Worker operations
 
 - Satu release version menyertakan worker schema compatibility range.
-- Worker heartbeat/lease, health signal, graceful shutdown, bounded concurrency dan max job duration.
+- Worker heartbeat/lease, health signal, graceful shutdown, bounded concurrency dan max job duration. Web Push memakai proses `npm run worker` yang selalu aktif dengan restart/monitoring supervisor; jangan tambahkan cron scheduler kedua untuk queue yang sama.
 - Alert queue age/depth, stuck leases, retries, dead jobs, Drive auth failures, render crashes, storage capacity.
 - Saat worker pause, web tetap dapat enqueue dan menunjukkan state queued. Saat Drive outage, hasil rendered tetap tersedia sesuai policy.
 - Deploy satu worker canary dahulu sebelum scale concurrency.

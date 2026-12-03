@@ -2,8 +2,9 @@
 
 ## Jenis dokumen
 
-- Monthly Report PDF.
+- Activity Report PDF (daily, weekly, or monthly).
 - Social Media Report PDF.
+- Finalized report CSV/XLSX exports.
 - Financial report PDF/XLSX.
 - Invoice PDF yang sudah ada sebagai domain dokumen terpisah.
 - Uploaded/client documents dan Asset Library references.
@@ -84,6 +85,12 @@ sequenceDiagram
 ## Versioning and source references
 
 Generated report binds to immutable `report_version_id`. Finance reports bind to a query cutoff/snapshot ID and filters. Invoice binds to issued invoice snapshot. A document record must include exact source IDs, template version, and hash so the rendered result is reproducible and auditable.
+
+## Reports period and exports
+
+Activity and social reports share `daily`, `weekly`, and `monthly` period types. Daily uses one Jakarta calendar date, weekly uses Monday through Sunday in `Asia/Jakarta`, and monthly uses the calendar month's first and last dates. Legacy report rows keep a null `period_type` and are presented as monthly without rewriting their finalized snapshots.
+
+New report drafts store the canonical period type and inclusive start/end dates. A unique client/category/period identity prevents duplicate drafts or finalized reports; corrections use the existing report's version workflow. Finalization freezes source activities or the latest eligible publication measurements, narratives, period metadata, finalizer, timestamp, and matching snapshot hash. CSV/XLSX downloads and queued PDF generation resolve that immutable snapshot, include category, period type and dates, client, generation date, and preparer, and never recalculate finalized history.
 
 When source data is not finalized, either reject export or create an explicitly labeled draft export with a captured source snapshot; never imply a draft represents final data.
 

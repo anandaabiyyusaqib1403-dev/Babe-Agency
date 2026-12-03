@@ -6,30 +6,30 @@
 
 | Capability/resource | Head of Agency (proposed) | Developer (proposed) | Agency Member (proposed) | Finance Operator (open) | Finance Reviewer (open) | Finance Admin (open) |
 |---|---:|---:|---:|---:|---:|---:|
-| Studio overview/client portfolio | R/U | R, technical support | R/U | — unless separately granted | — unless separately granted | — unless separately granted |
-| Creative workflow and publishing | R/C/U/X | R/C/U per assigned membership | R/C/U per ordinary workflow | — | — | — |
-| Review and approval | R/C/X | R/C per assigned workflow | R/C/X per assignment | — | — | — |
-| Performance/reports | R/C/U/X | R per operational role | R/C/U by reporting permission | — | — | — |
+| Studio overview/client portfolio | R/U | R, technical support | R/U | - unless separately granted | - unless separately granted | - unless separately granted |
+| Creative workflow and publishing | R/C/U/X | R/C/U per assigned membership | R/C/U per ordinary workflow | - | - | - |
+| Review and approval | R/C/X | R/C per assigned workflow | R/C/X per assignment | - | - | - |
+| Performance/reports | R/C/U/X | R per operational role | R/C/U by reporting permission | - | - | - |
 | Assets/document archive | R/C/U/archive | R/C/U for support scope | R/C/U | Evidence scope only if granted | Evidence scope only if granted | Evidence scope only if granted |
-| Read member list | R | — | limited directory only | — | — | — |
-| Invite/resend/revoke member | C/U/D | — | — | — | — | — |
-| Change role/deactivate/reactivate | X | — | — | — | — | — |
-| Workspace settings | R/U/X | technical settings only | — | — | — | — |
-| Integrations/technical settings | scoped X | X with approved integration permission | — | — | — | — |
-| Read finance transactions/journals | — by default | — | — | R | R | R |
-| Create/edit finance draft | — | — | — | C/U draft only | — or draft review | C/U draft only if assigned |
-| Approve/post journal | — | — | — | — | X approve/post under separation policy | X only if separately approved |
-| Reverse posted journal | — | — | — | — | X with reason | X with reason/approval |
-| Close/reopen period | — | — | — | — | X close | X close/reopen with extra audit |
-| View financial reports | — | — | — | R | R | R |
-| Manage accounts/categories | — | — | — | — | — | X |
+| Read member list | R | - | limited directory only | - | - | - |
+| Invite/resend/revoke member | C/U/D | - | - | - | - | - |
+| Change role/deactivate/reactivate | X | - | - | - | - | - |
+| Workspace settings | R/U/X | technical settings only | - | - | - | - |
+| Integrations/technical settings | scoped X | X with approved integration permission | - | - | - | - |
+| Read finance transactions/journals | - by default | - | - | R | R | R |
+| Create/edit finance draft | - | - | - | C/U draft only | - or draft review | C/U draft only if assigned |
+| Approve/post journal | - | - | - | - | X approve/post under separation policy | X only if separately approved |
+| Reverse posted journal | - | - | - | - | X with reason | X with reason/approval |
+| Close/reopen period | - | - | - | - | X close | X close/reopen with extra audit |
+| View financial reports | - | - | - | R | R | R |
+| Manage accounts/categories | - | - | - | - | - | X |
 | Audit log | operational scope | technical scope | own/action-limited | finance scope | finance scope | finance scope |
 
-The proposed matrix deliberately does not grant finance to Head of Agency or Developer by job title. Owner must approve finance roles, permission assignment, creator/approver separation and break-glass access before financial data is exposed.
+This earlier proposed-role matrix is not the Phase 1 product policy. Phase 1 maps `owner/admin/member` to explicit finance capabilities: Owner has an override; Admin and Member require finance grants. See [phase-1-permission-matrix.md](./phase-1-permission-matrix.md). Finance grants, creator/approver separation and break-glass controls still require staging validation before rollout.
 
 ## Current implementation comparison
 
-Current DB role values are `owner/admin/member`, with `owner` and `admin` able to manage membership according to the migration-defined helper. Active agency members share access to most operational tables. Invoice and billing tables exist; current policy design grants active-member read access to invoice/payment-related data, so this is not a finance-restricted boundary. The requested finer role separation is a future design, not a current capability. Exact deployed effective grants must be verified after migration-ledger reconciliation.
+The source migrations define `owner/admin/member`. `can_manage_agency_members()` grants the owner or the member designated by `agency_settings.access_manager_member_id`; the `admin` label alone is not sufficient. Existing operational RLS policies grant broad routine access to active members. The source policies previously allowed active-member invoice/payment reads; the local Phase 1 migration replaces those reads with explicit finance capabilities, but it has not been executed. Therefore this repository change is not evidence of a deployed finance boundary. See [phase-1-permission-matrix.md](./phase-1-permission-matrix.md) for the mapped Member/Admin/Owner policy and limitations.
 
 ## Finance action permissions (proposed keys)
 

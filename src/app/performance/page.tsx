@@ -6,9 +6,12 @@ import { getEngagementRateByReach, getInteractions } from "@/lib/performance";
 import { ConfirmSubmitButton } from "@/components/confirm-submit-button";
 import { SetupNotice } from "@/components/setup-notice";
 import { createMonthlyReportAction, createSocialReportAction, finalizeMonthlyReportAction, finalizeSocialReportAction, queueReportPdfAction, savePerformanceAction, updateMonthlyReportAction, updateSocialReportAction } from "@/app/actions/operational-actions";
+import { PerformanceRecordDialog } from "@/components/workspace/performance-record-dialog";
+import { PerformanceAnalyticsWorkspace, type PerformanceRecord } from "@/components/workspace/performance-analytics-workspace";
+import "./performance.css";
 
 type Params = Record<string, string | string[] | undefined>;
-const number = (value: number | null | undefined) => value == null ? "—" : new Intl.NumberFormat("en").format(value);
+const number = (value: number | null | undefined) => value == null ? "-" : new Intl.NumberFormat("en").format(value);
 const statuses = { todo: "To Do", in_progress: "In Progress", review: "Review", done: "Done" } as const;
 function validDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return "";
@@ -20,7 +23,7 @@ function jakartaDate(value: string) {
   const part = (type: string) => parts.find(item => item.type === type)?.value ?? "";
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
-function performancePageHref(page: number, filters: { clientId: string; platform: string; contentType: string; start: string; end: string; search: string }) {
+function performancePageHref(page: number, filters: { clientId: string; platform: string; contentType: string; start: string; end: string; search: string; sort?: string }) {
   const query = new URLSearchParams({ tab: "performance", page: String(page) });
   if (filters.clientId) query.set("client_id", filters.clientId);
   if (filters.platform) query.set("platform", filters.platform);
@@ -28,6 +31,7 @@ function performancePageHref(page: number, filters: { clientId: string; platform
   if (filters.start) query.set("period_start", filters.start);
   if (filters.end) query.set("period_end", filters.end);
   if (filters.search) query.set("q", filters.search);
+  if (filters.sort) query.set("sort", filters.sort);
   return `/performance?${query.toString()}`;
 }
 
@@ -39,24 +43,23 @@ function buildTrendSeries(rows: TrendRow[], schedules: Map<string, { published_a
   for (const row of latest.values()) {
     const publishedAt = schedules.get(row.content_schedule_id)?.published_at;
     if (!publishedAt) continue;
-    const date = jakartaDate(publishedAt);
-    const group = grouped.get(date) ?? { reach: 0, impressions: 0, interactions: 0, hasReach: false, hasImpressions: false, hasInteractions: false };
-    if (row.reach != null) { group.reach += row.reach; group.hasReach = true; }
-    if (row.impressions != null) { group.impressions += row.impressions; group.hasImpressions = true; }
-    if ([row.likes, row.comments, row.shares, row.saves].some(value => value != null)) { group.interactions += getInteractions(row); group.hasInteractions = true; }
-    grouped.set(date, group);
+    const day = jakartaDate(publishedAt);
+    const group = grouped.get(day) ?? { reach: 0, impressions: 0, interactions: 0, hasReach: false, hasImpressions: false, hasInteractions: false };
+    if (row.reach !== null) { group.reach += row.reach; group.hasReach = true; }
+    if (row.impressions !== null) { group.impressions += row.impressions; group.hasImpressions = true; }
+    if ([row.likes, row.comments, row.shares, row.saves].some(value => value !== null)) { group.interactions += getInteractions(row); group.hasInteractions = true; }
+    grouped.set(day, group);
   }
-  const dates = [...grouped.keys()].sort();
+  const days = [...grouped.keys()].sort();
   return [
-    { label: "Reach", points: dates.flatMap(date => grouped.get(date)!.hasReach ? [{ date, value: grouped.get(date)!.reach }] : []) },
-    { label: "Impressions", points: dates.flatMap(date => grouped.get(date)!.hasImpressions ? [{ date, value: grouped.get(date)!.impressions }] : []) },
-    { label: "Engagement", points: dates.flatMap(date => grouped.get(date)!.hasInteractions ? [{ date, value: grouped.get(date)!.interactions }] : []) },
+    { label: "Reach", points: days.flatMap(day => grouped.get(day)!.hasReach ? [{ date: day, value: grouped.get(day)!.reach }] : []) },
+    { label: "Impressions", points: days.flatMap(day => grouped.get(day)!.hasImpressions ? [{ date: day, value: grouped.get(day)!.impressions }] : []) },
+    { label: "Engagement", points: days.flatMap(day => grouped.get(day)!.hasInteractions ? [{ date: day, value: grouped.get(day)!.interactions }] : []) },
   ];
 }
 
 function TrendChart({ points, label }: { points: Array<{ date: string; value: number }>; label: string }) {
-  const width = 520, height = 120, pad = 18;
-  const max = Math.max(1, ...points.map(point => point.value));
+  const width = 520, height = 120, pad = 18, max = Math.max(1, ...points.map(point => point.value));
   const coords = points.map((point, index) => `${pad + (points.length === 1 ? 0 : index / (points.length - 1) * (width - pad * 2))},${height - pad - point.value / max * (height - pad * 2)}`);
   return <figure className="trend-chart"><svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${label} by publication date`}><line x1={pad} y1={height-pad} x2={width-pad} y2={height-pad} /><polyline points={coords.join(" ")} />{points.map((point, index) => <circle key={point.date} cx={coords[index].split(",")[0]} cy={coords[index].split(",")[1]} r="3"><title>{point.date}: {number(point.value)}</title></circle>)}</svg><figcaption><span>{points[0]?.date}</span><span>Actual published performance · {points.length} dated points</span><span>{points.at(-1)?.date}</span></figcaption></figure>;
 }
@@ -72,6 +75,7 @@ export default async function PerformancePage({ searchParams }: { searchParams: 
   const clientId = param("client_id");
   const platform = param("platform");
   const contentType = param("content_type");
+  const sort = ["measured_asc", "reach", "impressions", "engagement"].includes(param("sort")) ? param("sort") : "measured_desc";
   const reportStatus = param("report_status");
   const search = param("q").slice(0, 100).replace(/[%,()]/g, " ").trim();
   const performancePage = Math.max(1, Math.min(5000, Number(param("page")) || 1));
@@ -111,11 +115,78 @@ export default async function PerformancePage({ searchParams }: { searchParams: 
   const { data: performanceRows, error: performanceError, count: performanceCount } = scheduleIds.length
     ? await ctx.supabase.from("performances").select("*", { count: "exact" }).in("content_schedule_id", scheduleIds).order("measured_at", { ascending: false }).range((performancePage - 1) * 20, performancePage * 20 - 1)
     : { data: [], error: null, count: 0 };
+  const analyticsRows: NonNullable<typeof performanceRows> = [];
+  let analyticsError: typeof performanceError = null;
+  if (surface === "performance" && tab === "performance" && scheduleIds.length) {
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await ctx.supabase.from("performances").select("*").in("content_schedule_id", scheduleIds).order("measured_at", { ascending: false }).order("id", { ascending: false }).range(from, from + 999);
+      if (error) {
+        analyticsError = error;
+        break;
+      }
+      analyticsRows.push(...(data ?? []));
+      if (!data || data.length < 1000) break;
+    }
+  }
   const { data: summary, error: summaryError } = await ctx.supabase.rpc("get_performance_summary", {
     p_client_id: clientId || null, p_platform: platform || null, p_period_start: start || null, p_period_end: end || null, p_content_type: contentType || null,
   });
   const scheduleMap = new Map(schedules.map(s => [s.id, s]));
-  const engagementRate = (summary as { engagement_rate_by_reach?: number | null } | null)?.engagement_rate_by_reach ?? null;
+  const performanceSummary = summary as { snapshot_count?: number; publication_count?: number; content_count?: number; reach?: number | null; impressions?: number | null; views?: number | null; interactions?: number | null; engagement_rate_by_reach?: number | null } | null;
+  const engagementRate = performanceSummary?.engagement_rate_by_reach ?? null;
+  const publicationOptions = schedules.map(schedule => {
+    const content = Array.isArray(schedule.contents) ? schedule.contents[0] : schedule.contents;
+    return { id: schedule.id, content_id: schedule.content_id, client_id: schedule.client_id, platform: schedule.platform, published_at: schedule.published_at, post_url: schedule.post_url, title: content?.title ?? "Content", content_type: content?.content_type ?? "Content", client_name: clientNames.get(schedule.client_id) ?? "Client" };
+  });
+  const analyticsRecords: PerformanceRecord[] = analyticsRows.flatMap(row => {
+    const schedule = scheduleMap.get(row.content_schedule_id);
+    if (!schedule) return [];
+    const content = Array.isArray(schedule.contents) ? schedule.contents[0] : schedule.contents;
+    return [{
+      id: row.id,
+      scheduleId: row.content_schedule_id,
+      contentId: schedule.content_id,
+      title: content?.title ?? "Content",
+      contentType: content?.content_type ?? "Content",
+      clientId: row.client_id,
+      clientName: clientNames.get(row.client_id) ?? "Client",
+      platform: schedule.platform,
+      publishedAt: schedule.published_at ?? "",
+      measuredAt: row.measured_at,
+      measurementLabel: row.measurement_label,
+      reach: row.reach,
+      impressions: row.impressions,
+      views: row.views,
+      likes: row.likes,
+      comments: row.comments,
+      shares: row.shares,
+      saves: row.saves,
+    }];
+  });
+  let filteredSummary: NonNullable<Parameters<typeof PerformanceAnalyticsWorkspace>[0]["summary"]> | null = null;
+  if (search) {
+    const latestBySchedule = new Map<string, PerformanceRecord>();
+    for (const record of analyticsRecords) if (!latestBySchedule.has(record.scheduleId)) latestBySchedule.set(record.scheduleId, record);
+    const latestRecords = [...latestBySchedule.values()];
+    const sum = (field: "reach" | "impressions" | "views") => {
+      const values = latestRecords.map(record => record[field]).filter((value): value is number => value !== null);
+      return values.length ? values.reduce((total, value) => total + value, 0) : null;
+    };
+    const engagementRecords = latestRecords.filter(record => [record.likes, record.comments, record.shares, record.saves].some(value => value !== null));
+    const interactions = engagementRecords.length ? engagementRecords.reduce((total, record) => total + getInteractions(record), 0) : null;
+    const reach = sum("reach");
+    filteredSummary = {
+      snapshot_count: latestRecords.length,
+      publication_count: latestRecords.length,
+      content_count: new Set(latestRecords.map(record => record.contentId)).size,
+      reach,
+      impressions: sum("impressions"),
+      views: sum("views"),
+      interactions,
+      engagement_rate_by_reach: reach && reach > 0 && interactions !== null ? interactions / reach * 100 : null,
+    };
+  }
+  const resolvedSummary = search ? filteredSummary : performanceSummary;
   const activeReportId = param(tab === "monthly" ? "monthlyReport" : "socialReport");
 
   const reportTable = tab === "monthly" ? "monthly_reports" : "social_reports";
@@ -170,9 +241,24 @@ export default async function PerformancePage({ searchParams }: { searchParams: 
       : await ctx.supabase.from("social_report_versions").select("version_number,snapshot_hash,snapshot_data").eq("id",versionId).maybeSingle();
     frozenSnapshot = versionQuery.data as typeof frozenSnapshot;
   }
+  const performanceActionError = {
+    publication: "Select a valid publication that has been marked as published.",
+    metrics: "Metrics must be non-negative whole numbers. Missing values may stay blank.",
+    date: "Enter a valid measurement date and time.",
+    url: "Enter a valid published URL.",
+    save: "Performance could not be saved. Check your access and connection, then try again.",
+  }[param("error")];
 
-  return <WorkspaceShell title={surface === "reports" ? "Reports & Recap" : "Performance Insights"} section={`Growth & Insights / ${surface === "reports" ? "Reports & Recap" : "Performance Insights"}`} memberName={ctx.member.full_name} memberEmail={ctx.member.email}>
-    <div className="workspace-section">
+  return <WorkspaceShell
+    title={surface === "reports" ? "Reports & Recap" : "Performa Konten"}
+    section={`Growth & Insights / ${surface === "reports" ? "Reports & Recap" : "Performance"}`}
+    eyebrow={surface === "performance" ? "GROWTH & INSIGHTS / PERFORMANCE" : undefined}
+    description={surface === "performance" ? "Monitor, analyze, and evaluate content performance across all agency clients." : undefined}
+    actions={surface === "performance" && tab === "performance" ? <PerformanceRecordDialog publications={publicationOptions} loadError={!!scheduleError} /> : undefined}
+    memberName={ctx.member.full_name}
+    memberEmail={ctx.member.email}
+  >
+    <div className={`workspace-section${surface === "performance" ? " performance-workspace" : ""}`}>
       <nav className="workspace-tabs" aria-label="Insights sections">
         <Link href="/performance?tab=performance" aria-current={surface === "performance" ? "page" : undefined}>Performance</Link>
         <Link href="/reports?tab=monthly" aria-current={surface === "reports" ? "page" : undefined}>Reports</Link>
@@ -181,10 +267,11 @@ export default async function PerformancePage({ searchParams }: { searchParams: 
 
       {surface === "reports" && <nav className="workspace-tabs report-tabs" aria-label="Report types"><Link href="/reports?tab=monthly" aria-current={tab === "monthly" ? "page" : undefined}>Monthly Report</Link><Link href="/reports?tab=social" aria-current={tab === "social" ? "page" : undefined}>Social Media Report</Link></nav>}
       {param("saved") === "1" && <p className="workspace-inline-success" role="status">Performance record saved.</p>}
+      {surface === "performance" && performanceActionError && <p className="performance-action-error" role="alert">{performanceActionError}</p>}
       {param("queued") === "1" && <p className="workspace-inline-success" role="status">PDF generation is queued. The worker will update its status when processing completes.</p>}
       {surface === "reports" && <form className="workspace-panel workspace-toolbar insights-filters" action="/reports" role="search"><input type="hidden" name="tab" value={tab} /><label>Search<Input type="search" name="q" defaultValue={search} placeholder="Client or platform" /></label><label>Client<Select name="client_id" defaultValue={clientId}><option value="">All clients</option>{clients?.map(client => <option key={client.id} value={client.id}>{client.brand_name}</option>)}</Select></label><label>Period from<Input type="date" name="period_start" defaultValue={start} /></label><label>Period to<Input type="date" name="period_end" defaultValue={end} /></label><label>Status<Select name="report_status" defaultValue={reportStatus}><option value="">All statuses</option><option value="draft">Draft</option><option value="finalized">Finalized</option></Select></label><Button type="submit">Filter reports</Button></form>}
 
-      {tab === "performance" ? <>
+      {tab === "performance" && surface === "performance" ? <PerformanceAnalyticsWorkspace records={analyticsRecords} clients={clients ?? []} contentTypes={[...new Set((contentTypes ?? []).map(item => item.content_type))]} summary={resolvedSummary} summaryError={search ? !!scheduleError || !!analyticsError : !!summaryError} recordsError={!!scheduleError || !!analyticsError} page={performancePage} sort={sort} clientId={clientId} platform={platform} contentType={contentType} search={search} start={start} end={end} /> : tab === "performance" ? <>
         <section className="workspace-panel" aria-labelledby="performance-heading">
           <h2 id="performance-heading">Content performance</h2>
           <p className="workspace-note">Engagement rate by reach = (likes + comments + shares + saves) ÷ reach × 100%. When reach is zero or missing, rate is N/A.</p>
@@ -225,7 +312,7 @@ export default async function PerformancePage({ searchParams }: { searchParams: 
 
         {performanceError || scheduleError ? <p role="alert">Performance history could not be loaded.</p> : performanceRows?.length ? <section className="workspace-panel"><div className="workspace-panel-header"><div><h2>Content performance records</h2><p>{performanceCount ?? 0} snapshots · latest records first</p></div></div><div className="workspace-table-wrap"><table className="workspace-table"><thead><tr><th>Content</th><th>Client</th><th>Platform · type</th><th>Published</th><th>Measured</th><th>Reach</th><th>Impressions</th><th>Views</th><th>Likes</th><th>Comments</th><th>Shares</th><th>Saves</th><th>ER by reach</th><th>History</th></tr></thead><tbody>
           {performanceRows.map(row => { const schedule = scheduleMap.get(row.content_schedule_id); const content = schedule && (Array.isArray(schedule.contents) ? schedule.contents[0] : schedule.contents); const rate = getEngagementRateByReach(row); return <tr key={row.id}>
-            <td><Link className="workspace-primary-link" href={`/performance/${row.id}`}>{content?.title ?? "Content"}</Link></td><td>{clientNames.get(row.client_id) ?? "Client"}</td><td>{schedule?.platform} · {content?.content_type}</td><td>{schedule?.published_at ? new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeZone: "Asia/Jakarta" }).format(new Date(schedule.published_at)) : "—"}</td><td>{new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeZone: "Asia/Jakarta" }).format(new Date(row.measured_at))}<small className="task-secondary">{row.measurement_label}</small></td>
+            <td><Link className="workspace-primary-link" href={`/performance/${row.id}`}>{content?.title ?? "Content"}</Link></td><td>{clientNames.get(row.client_id) ?? "Client"}</td><td>{schedule?.platform} · {content?.content_type}</td><td>{schedule?.published_at ? new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeZone: "Asia/Jakarta" }).format(new Date(schedule.published_at)) : "-"}</td><td>{new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeZone: "Asia/Jakarta" }).format(new Date(row.measured_at))}<small className="task-secondary">{row.measurement_label}</small></td>
             <td>{number(row.reach)}</td><td>{number(row.impressions)}</td><td>{number(row.views)}</td><td>{number(row.likes)}</td><td>{number(row.comments)}</td><td>{number(row.shares)}</td><td>{number(row.saves)}</td><td>{rate == null ? "N/A" : `${rate}%`}</td><td><Link href={`/performance/${row.id}`}>View history</Link></td>
           </tr>; })}
         </tbody></table></div>{performanceCount && performanceCount > 20 && <nav className="workspace-pagination" aria-label="Performance record pages"><span>Page {performancePage} of {Math.ceil(performanceCount / 20)}</span>{performancePage > 1 && <Link className="button" href={performancePageHref(performancePage - 1, { clientId, platform, contentType, start, end, search })}>Previous</Link>}{performancePage * 20 < performanceCount && <Link className="button" href={performancePageHref(performancePage + 1, { clientId, platform, contentType, start, end, search })}>Next</Link>}</nav>}</section> : <EmptyState title="No performance records in this view">Use the filters above or record measurements for a published schedule. Each publication has its own metrics history.</EmptyState>}
@@ -253,7 +340,7 @@ export default async function PerformancePage({ searchParams }: { searchParams: 
         </form>}</section>
         {activeMonthly && <section className="workspace-panel"><h2>Draft preview · {clientNames.get(activeMonthly.client_id) ?? "Client"}</h2><p className="workspace-note">{activeMonthly.period_start} to {activeMonthly.period_end}. Metrics below update from current source records until this version is finalized.</p>
           <div className="metric-line"><span>Contents produced<strong>{number(monthlyPreview?.contentCount)}</strong></span><span>Tasks in period<strong>{number(monthlyPreview?.tasks.length)}</strong></span><span>Done<strong>{number(monthlyPreview?.tasks.filter(t=>t.status==="done").length)}</strong></span><span>In progress<strong>{number(monthlyPreview?.tasks.filter(t=>t.status==="in_progress").length)}</strong></span><span>Review<strong>{number(monthlyPreview?.tasks.filter(t=>t.status==="review").length)}</strong></span></div>
-          {monthlyPreview?.tasks.length ? <div className="workspace-table-wrap"><table className="workspace-table"><thead><tr><th>Task</th><th>Status</th><th>Priority</th><th>Deadline</th></tr></thead><tbody>{monthlyPreview.tasks.map(task=><tr key={task.id}><td>{task.title}</td><td>{statuses[task.status as keyof typeof statuses] ?? task.status}</td><td>{task.priority}</td><td>{task.due_date ?? "—"}</td></tr>)}</tbody></table></div> : <p className="workspace-note">No due tasks in this period.</p>}
+          {monthlyPreview?.tasks.length ? <div className="workspace-table-wrap"><table className="workspace-table"><thead><tr><th>Task</th><th>Status</th><th>Priority</th><th>Deadline</th></tr></thead><tbody>{monthlyPreview.tasks.map(task=><tr key={task.id}><td>{task.title}</td><td>{statuses[task.status as keyof typeof statuses] ?? task.status}</td><td>{task.priority}</td><td>{task.due_date ?? "-"}</td></tr>)}</tbody></table></div> : <p className="workspace-note">No due tasks in this period.</p>}
           {updatedMonthly && <form action={updatedMonthly} className="workspace-form report-edit-form"><label>Period start<Input type="date" name="period_start" required defaultValue={activeMonthly.period_start} /></label><label>Period end<Input type="date" name="period_end" required defaultValue={activeMonthly.period_end} /></label><label className="field-wide">Work summary<Textarea name="work_summary" rows={3} defaultValue={activeMonthly.work_summary} /></label><label className="field-wide">Evaluation<Textarea name="evaluation" rows={2} defaultValue={activeMonthly.evaluation} /></label><label className="field-wide">Challenges<Textarea name="challenges" rows={2} defaultValue={activeMonthly.challenges} /></label><label className="field-wide">Next plan<Textarea name="next_plan" rows={2} defaultValue={activeMonthly.next_plan} /></label><div className="form-actions"><Button type="submit">Save draft</Button></div></form>}
           <form action={finalizeMonthlyReportAction}><input type="hidden" name="report_id" value={activeMonthly.id} /><ConfirmSubmitButton className="ui-button ui-button-primary" prompt="Finalize this report? A fixed snapshot will be saved as a new version.">{`Finalize version ${activeMonthly.latest_version + 1}`}</ConfirmSubmitButton></form>
         </section>}
@@ -266,7 +353,7 @@ export default async function PerformancePage({ searchParams }: { searchParams: 
 
 function ReportList({ reports, clientNames, memberNames, versions, versionHistory, jobs, type, basePath }: { reports: Array<Record<string, unknown>>; clientNames: Map<string,string>; memberNames: Map<string,string>; versions: Map<string,{id:string;version_number:number;finalized_at:string;finalized_by:string}>; versionHistory: Array<Record<string,unknown>>; jobs: Array<Record<string,unknown>>; type: "monthly" | "social"; basePath: string }) {
   return <section className="workspace-panel"><div className="workspace-panel-header"><div><h2>{type === "monthly" ? "Monthly reports" : "Social media reports"}</h2><p>{reports.length} reports · draft and finalized versions</p></div></div><div className="workspace-table-wrap"><table className="workspace-table"><thead><tr><th>Report</th><th>Client</th><th>Period</th>{type === "social"&&<th>Platform</th>}<th>Version</th><th>Status</th><th>Created by</th><th>Finalized</th><th>Actions</th></tr></thead><tbody>
-    {reports.map(report=>{const id=String(report.id);const version=versions.get(id);const versionKey=type==="monthly"?"monthly_report_version_id":"social_report_version_id";const pdf=jobs.find(job=>job.report_type===type&&job[versionKey as keyof typeof job]===version?.id);const relatedVersions=versionHistory.filter(row=>row[`${type}_report_id`]===id).sort((a,b)=>Number(b.version_number)-Number(a.version_number));return <tr key={id}><td>{type === "monthly" ? "Monthly activity" : `${String(report.platform)} social report`}</td><td>{clientNames.get(String(report.client_id))??"Client"}</td><td>{String(report.period_start)} – {String(report.period_end)}</td>{type==="social"&&<td>{String(report.platform)}</td>}<td>{version?`v${version.version_number}`:"—"}</td><td><span className={`workspace-status-badge workspace-status-${version?"approved":"todo"}`}>{version?"Finalized":"Draft"}</span></td><td>{memberNames.get(String(report.created_by))??"Agency member"}<small className="task-secondary">{new Intl.DateTimeFormat("id-ID",{dateStyle:"medium",timeZone:"Asia/Jakarta"}).format(new Date(String(report.created_at)))}</small></td><td>{version?new Intl.DateTimeFormat("id-ID",{dateStyle:"medium",timeZone:"Asia/Jakarta"}).format(new Date(version.finalized_at)):"—"}</td><td>
+    {reports.map(report=>{const id=String(report.id);const version=versions.get(id);const versionKey=type==="monthly"?"monthly_report_version_id":"social_report_version_id";const pdf=jobs.find(job=>job.report_type===type&&job[versionKey as keyof typeof job]===version?.id);const relatedVersions=versionHistory.filter(row=>row[`${type}_report_id`]===id).sort((a,b)=>Number(b.version_number)-Number(a.version_number));return <tr key={id}><td>{type === "monthly" ? "Monthly activity" : `${String(report.platform)} social report`}</td><td>{clientNames.get(String(report.client_id))??"Client"}</td><td>{String(report.period_start)} – {String(report.period_end)}</td>{type==="social"&&<td>{String(report.platform)}</td>}<td>{version?`v${version.version_number}`:"-"}</td><td><span className={`workspace-status-badge workspace-status-${version?"approved":"todo"}`}>{version?"Finalized":"Draft"}</span></td><td>{memberNames.get(String(report.created_by))??"Agency member"}<small className="task-secondary">{new Intl.DateTimeFormat("id-ID",{dateStyle:"medium",timeZone:"Asia/Jakarta"}).format(new Date(String(report.created_at)))}</small></td><td>{version?new Intl.DateTimeFormat("id-ID",{dateStyle:"medium",timeZone:"Asia/Jakarta"}).format(new Date(version.finalized_at)):"-"}</td><td>
       <div className="workspace-actions">{version ? <><Link className="button button-quiet" href={`${basePath}?tab=${type}&${type}Report=${id}&version=${version.id}`}>Preview v{version.version_number}</Link>{pdf?.status==="completed"?<a className="button button-quiet" href={`/api/report-pdf/${pdf.id}`}>Download PDF</a>:pdf?.status==="queued"||pdf?.status==="processing"?<span className="workspace-note">PDF {String(pdf.status)}</span>:<form action={queueReportPdfAction}><input type="hidden" name="report_type" value={type}/><input type="hidden" name="version_id" value={version.id}/><Button type="submit">{pdf?.status==="failed"?"Retry PDF":"Generate PDF"}</Button></form>}</> : <Link className="button button-quiet" href={`${basePath}?tab=${type}&${type}Report=${id}`}>Open draft</Link>}<details className="report-version-list"><summary>Versions ({relatedVersions.length})</summary><ol>{relatedVersions.map(item=><li key={String(item.id)}><Link href={`${basePath}?tab=${type}&${type}Report=${id}&version=${item.id}`}>v{String(item.version_number)} · {new Intl.DateTimeFormat("id-ID",{dateStyle:"medium",timeZone:"Asia/Jakarta"}).format(new Date(String(item.finalized_at)))}</Link></li>)}</ol></details></div>{Boolean(pdf?.last_error)&&<small className="task-secondary">{String(pdf?.last_error)}</small>}
     </td></tr>;})}
   </tbody></table></div></section>;
@@ -296,7 +383,7 @@ function SnapshotPreview({ snapshot }: { snapshot: { version_number: number; sna
     {contents.length>0&&<div className="snapshot-list"><h3>Content in period</h3><ul>{contents.map(row=><li key={String(row.id)}>{String(row.title)} · {String(row.status)}</li>)}</ul></div>}
     {schedules.length>0&&<div className="snapshot-list"><h3>Publication schedules</h3><ul>{schedules.map(row=><li key={String(row.id)}>{String(row.platform)} · {String(row.status)} · {String(row.published_at??row.scheduled_at??"Unscheduled")}</li>)}</ul></div>}
     {tasks.length>0&&<div className="snapshot-list"><h3>Tasks in period</h3><ul>{tasks.map(row=><li key={String(row.id)}>{String(row.title)} · {String(row.status)} · {String(row.priority)}</li>)}</ul></div>}
-    {items.length>0&&<div className="snapshot-list"><h3>Content performance</h3><div className="workspace-table-wrap"><table className="workspace-table"><thead><tr><th>Content</th><th>Platform</th><th>Published</th><th>Reach</th><th>Impressions</th><th>Views</th><th>Interactions</th><th>ER by reach</th></tr></thead><tbody>{items.map(row=><tr key={String(row.performance_id)}><td>{String(row.content_title)}</td><td>{String(row.platform)}</td><td>{String(row.published_at??"—")}</td><td>{number(row.reach as number|null)}</td><td>{number(row.impressions as number|null)}</td><td>{number(row.views as number|null)}</td><td>{number(row.interactions as number|null)}</td><td>{row.engagement_rate_by_reach==null?"N/A":`${String(row.engagement_rate_by_reach)}%`}</td></tr>)}</tbody></table></div></div>}
+    {items.length>0&&<div className="snapshot-list"><h3>Content performance</h3><div className="workspace-table-wrap"><table className="workspace-table"><thead><tr><th>Content</th><th>Platform</th><th>Published</th><th>Reach</th><th>Impressions</th><th>Views</th><th>Interactions</th><th>ER by reach</th></tr></thead><tbody>{items.map(row=><tr key={String(row.performance_id)}><td>{String(row.content_title)}</td><td>{String(row.platform)}</td><td>{String(row.published_at??"-")}</td><td>{number(row.reach as number|null)}</td><td>{number(row.impressions as number|null)}</td><td>{number(row.views as number|null)}</td><td>{number(row.interactions as number|null)}</td><td>{row.engagement_rate_by_reach==null?"N/A":`${String(row.engagement_rate_by_reach)}%`}</td></tr>)}</tbody></table></div></div>}
     <details><summary>Snapshot integrity hash</summary><code>{snapshot.snapshot_hash}</code><p className="workspace-note">Source changes do not alter this snapshot.</p></details>
   </article>;
 }

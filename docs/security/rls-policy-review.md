@@ -17,8 +17,8 @@ The available tools did not expose a read-only listing of every **currently depl
 
 ## Remote Security Advisor findings
 
-1. **15 authenticated-callable `SECURITY DEFINER` functions — WARN.** Names include membership helpers, invoice allocation/finalization/payment/cancellation, report finalizers, dashboard finance summary and document/report-job operations. This is not proof of exploit by itself, but each function must be reviewed for caller authorization, object scope, fixed `search_path`, parameter validation and minimum `EXECUTE` grant. In particular, finance summary RPC access and invoice RPCs must not make privileged state readable/mutable to every authenticated member.
-2. **Leaked password protection disabled — WARN.** Supabase reported compromised-password checking off. Recommend enabling it after owner approval and verifying resulting password policy; it was not changed during this task.
+1. **15 authenticated-callable `SECURITY DEFINER` functions - WARN.** Names include membership helpers, invoice allocation/finalization/payment/cancellation, report finalizers, dashboard finance summary and document/report-job operations. This is not proof of exploit by itself, but each function must be reviewed for caller authorization, object scope, fixed `search_path`, parameter validation and minimum `EXECUTE` grant. In particular, finance summary RPC access and invoice RPCs must not make privileged state readable/mutable to every authenticated member.
+2. **Leaked password protection disabled - WARN.** Supabase reported compromised-password checking off. Recommend enabling it after owner approval and verifying resulting password policy; it was not changed during this task.
 
 See [Supabase database linter finding: authenticated SECURITY DEFINER execution](https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable) and [leaked password protection](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection).
 

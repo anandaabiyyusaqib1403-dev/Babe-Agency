@@ -50,12 +50,12 @@ export function DocumentUploadForm({ clients, invoices, categories, selectedCate
     <label>Related client <select name="client_id" defaultValue=""><option value="">Agency document</option>{clients.map(client => <option key={client.id} value={client.id}>{client.brand_name}</option>)}</select></label>
     <label>Related invoice <select name="invoice_id" defaultValue={selectedInvoice}><option value="">No invoice</option>{invoices.map(invoice => <option key={invoice.id} value={invoice.id}>{invoice.invoice_number}</option>)}</select></label>
     <label className="field-wide">Description <textarea name="description" maxLength={2000} rows={2} /></label>
-    <label className="field-wide document-file-picker" onDragOver={event=>event.preventDefault()} onDrop={event=>{event.preventDefault();const candidate=event.dataTransfer.files[0];if(candidate)chooseDroppedFile(candidate);}}>File (PDF, DOC/DOCX, XLS/XLSX, PPT/PPTX, JPG/JPEG, PNG) — browse or drop a file here
+    <label className="field-wide document-file-picker" onDragOver={event=>event.preventDefault()} onDrop={event=>{event.preventDefault();const candidate=event.dataTransfer.files[0];if(candidate)chooseDroppedFile(candidate);}}>File (PDF, DOC/DOCX, XLS/XLSX, PPT/PPTX, JPG/JPEG, PNG) - browse or drop a file here
       <input name="file" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png" required disabled={busy} onChange={event => { setFile(event.currentTarget.files?.[0] ?? null); setProgress(null); setError(""); setSuccess(false); }} />
       <small>{file ? `${file.name} · ${(file.size / 1024 / 1024).toFixed(2)} MB` : "Maksimum 4 MB per file."}</small>
     </label>
     {progress !== null && <div className="document-upload-progress field-wide"><label htmlFor="document-upload-progress">{busy ? `Uploading ${progress}%` : success ? "Upload complete" : "Upload progress"}</label><progress id="document-upload-progress" max="100" value={progress} /></div>}
     {error && <p className="workspace-inline-error field-wide" role="alert">{error}</p>}{success && <p className="workspace-inline-success field-wide" role="status">Dokumen tersimpan di Google Drive.</p>}
-    <div className="form-actions"><button className="ui-button ui-button-primary" type="submit" disabled={!file || busy}>{busy ? "Uploading…" : "Upload document"}</button></div>
+    <div className="form-actions"><button className="ui-button ui-button-primary" type="submit" disabled={!file || busy} aria-busy={busy || undefined}>{busy ? "Uploading…" : "Upload document"}</button></div>
   </form>;
 }

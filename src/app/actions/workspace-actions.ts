@@ -4,6 +4,16 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getActiveWorkspaceContext } from "@/lib/workspace-access";
+import {
+  clientBrandStrategySubmissionSchema,
+  mapClientBrandStrategyToBrief,
+} from "@/lib/client-brand-strategy";
+import {
+  serviceAssignmentInputSchema,
+  clientPackageStatusUpdateSchema,
+} from "@/lib/client-services";
+import { preserveFixtureMetadata } from "@/lib/client-detail-presentation";
+import { canManageOperationalArchives } from "@/lib/workspace-permissions";
 
 const uuid = z.string().uuid();
 const text = (form: FormData, key: string) => typeof form.get(key) === "string" ? String(form.get(key)).trim() : "";
@@ -23,7 +33,7 @@ export async function createWorkspaceClient(form: FormData) {
   const data = z.object({ client_name: z.string().trim().min(2).max(120), brand_name: z.string().trim().min(2).max(120), contact_person: z.string().trim().max(120), email: z.union([z.literal(""), z.string().email().max(254)]), phone: z.string().trim().max(40), address: z.string().trim().max(500), industry: z.string().trim().max(100), status: z.enum(statusList), notes: z.string().trim().max(4000) }).safeParse(Object.fromEntries(["client_name", "brand_name", "contact_person", "email", "phone", "address", "industry", "status", "notes"].map(key => [key, text(form, key)])));
   if (!data.success) fail("/clients", "Periksa nama client dan format email.");
   const phone = data.data.phone.replace(/[\s().-]/g, "");
-  if (phone && !/^\+?[0-9]{7,15}$/.test(phone)) fail("/clients", "Nomor telepon harus berisi 7–15 digit dan boleh diawali +.");
+  if (phone && !/^\+?[0-9]{7,15}$/.test(phone)) fail("/clients", "Nomor telepon harus berisi 7ΓÇô15 digit dan boleh diawali +.");
   const { data: client, error } = await ctx.supabase.from("clients").insert({ ...data.data, phone: phone || null, created_by: ctx.user.id }).select("id").single();
   if (error || !client) fail("/clients", "Client tidak dapat disimpan. Periksa data dan coba lagi.");
   revalidateWorkspace(client.id); redirect(`/clients/${client.id}?saved=1`);
@@ -35,7 +45,7 @@ export async function updateWorkspaceClient(clientId: string, form: FormData) {
   const data = z.object({ client_name: z.string().trim().min(2).max(120), brand_name: z.string().trim().min(2).max(120), contact_person: z.string().trim().max(120), email: z.union([z.literal(""), z.string().email().max(254)]), phone: z.string().trim().max(40), address: z.string().trim().max(500), industry: z.string().trim().max(100), status: z.enum(statusList), notes: z.string().trim().max(4000) }).safeParse(Object.fromEntries(["client_name", "brand_name", "contact_person", "email", "phone", "address", "industry", "status", "notes"].map(key => [key, text(form, key)])));
   if (!data.success) fail(`/clients/${clientId}/edit`, "Periksa nama client dan format email.");
   const phone = data.data.phone.replace(/[\s().-]/g, "");
-  if (phone && !/^\+?[0-9]{7,15}$/.test(phone)) fail(`/clients/${clientId}/edit`, "Nomor telepon harus berisi 7–15 digit dan boleh diawali +.");
+  if (phone && !/^\+?[0-9]{7,15}$/.test(phone)) fail(`/clients/${clientId}/edit`, "Nomor telepon harus berisi 7ΓÇô15 digit dan boleh diawali +.");
   const { error } = await ctx.supabase.from("clients").update({ ...data.data, phone: phone || null }).eq("id", clientId).is("deleted_at", null);
   if (error) fail(`/clients/${clientId}/edit`, "Perubahan client gagal disimpan.");
   revalidateWorkspace(clientId); saved(`/clients/${clientId}`);
@@ -80,28 +90,6 @@ export async function assignClientPackage(clientId: string, form: FormData) {
   if (quotas.data?.length) {
     const { error: quotaError } = await ctx.supabase.from("client_package_quotas").insert(quotas.data.map(row => ({ client_package_id: assignment.id, content_type: row.content_type, quota: row.quota })));
     if (quotaError) fail(`/clients/${clientId}?tab=packages`, "Paket tersimpan, tetapi kuota perlu diatur ulang.");
-  }
-  revalidateWorkspace(clientId); saved(`/clients/${clientId}?tab=packages`);
-}
-
-export async function updateClientPackage(clientId: string, assignmentId: string, form: FormData) {
-  const ctx = await getActiveWorkspaceContext(); if (!ctx) redirect("/login");
-  const start = text(form, "start_date"), end = text(form, "end_date"), price = Number(text(form, "price"));
-  if (!uuid.safeParse(clientId).success || !uuid.safeParse(assignmentId).success || !/^\d{4}-\d{2}-\d{2}$/.test(start) || (end && end < start) || !Number.isFinite(price) || price < 0) fail(`/clients/${clientId}?tab=packages`, "Periode atau harga tidak valid.");
-  const invoice = await ctx.supabase.from("invoices").select("id").eq("client_package_id", assignmentId).limit(1).maybeSingle();
-  if (invoice.data) fail(`/clients/${clientId}?tab=packages`, "Assignment dengan invoice terkait tidak dapat mengubah snapshot harga.");
-  const { error } = await ctx.supabase.from("client_packages").update({ start_date: start, end_date: end || null, package_price_snapshot: price }).eq("id", assignmentId).eq("client_id", clientId).eq("status", "active");
-  if (error) fail(`/clients/${clientId}?tab=packages`, "Assignment paket gagal diperbarui.");
-  const quotas = form.getAll("quota").filter((x): x is string => typeof x === "string");
-  const types = form.getAll("content_type").filter((x): x is string => typeof x === "string");
-  if (quotas.length !== types.length || quotas.some(x => !/^\d+$/.test(x))) fail(`/clients/${clientId}?tab=packages`, "Kuota harus berupa bilangan bulat nol atau lebih.");
-  const existing = await ctx.supabase.from("client_package_quotas").select("id,content_type").eq("client_package_id", assignmentId);
-  if (existing.error) fail(`/clients/${clientId}?tab=packages`, "Kuota tidak dapat diperbarui.");
-  for (const row of existing.data ?? []) if (!types.includes(row.content_type)) await ctx.supabase.from("client_package_quotas").delete().eq("id", row.id);
-  for (let i = 0; i < types.length; i++) {
-    const type = types[i].trim(); if (!type) continue;
-    const { error: quotaError } = await ctx.supabase.from("client_package_quotas").upsert({ client_package_id: assignmentId, content_type: type, quota: Number(quotas[i]) }, { onConflict: "client_package_id,content_type" });
-    if (quotaError) fail(`/clients/${clientId}?tab=packages`, "Kuota gagal diperbarui.");
   }
   revalidateWorkspace(clientId); saved(`/clients/${clientId}?tab=packages`);
 }
@@ -153,6 +141,178 @@ export async function createPlannerContent(form: FormData) {
   revalidateWorkspace(clientId, content.id); redirect(`/content/${content.id}?saved=1`);
 }
 
+export async function createPlannerContentFromDrawer(form: FormData) {
+  const ctx = await getActiveWorkspaceContext();
+  if (!ctx) return { ok: false as const, error: "Sesi workspace tidak tersedia. Silakan login kembali." };
+
+  const clientId = text(form, "client_id");
+  const pillarId = text(form, "pillar_id");
+  const title = text(form, "title");
+  const type = text(form, "content_type");
+  const platform = text(form, "platform");
+  const status = text(form, "workflow_status");
+
+  if (
+    !uuid.safeParse(clientId).success ||
+    (pillarId && !uuid.safeParse(pillarId).success) ||
+    title.length < 2 ||
+    title.length > 160 ||
+    !type ||
+    type.length > 80 ||
+    !platform ||
+    platform.length > 80 ||
+    !contentStatusList.includes(status as typeof contentStatusList[number])
+  ) {
+    return { ok: false as const, error: "Lengkapi client, judul, tipe, platform, dan status konten." };
+  }
+
+  if (pillarId) {
+    const pillar = await ctx.supabase
+      .from("content_pillars")
+      .select("id")
+      .eq("id", pillarId)
+      .eq("client_id", clientId)
+      .eq("status", "active")
+      .maybeSingle();
+
+    if (!pillar.data) {
+      return { ok: false as const, error: "Pillar harus berasal dari client yang dipilih." };
+    }
+  }
+
+  const assignedTo = text(form, "assigned_to");
+  if (assignedTo) {
+    const member = await ctx.supabase
+      .from("agency_members")
+      .select("id")
+      .eq("id", assignedTo)
+      .eq("is_active", true)
+      .maybeSingle();
+
+    if (!member.data) {
+      return { ok: false as const, error: "PIC harus merupakan anggota workspace yang aktif." };
+    }
+  }
+
+  const contentDescription = text(form, "content_description");
+  const keyMessage = text(form, "key_message");
+  const campaign = text(form, "campaign");
+  const productionNotes = text(form, "production_notes");
+  const caption = text(form, "caption");
+  const objective = text(form, "objective");
+
+  if (
+    [contentDescription, keyMessage, campaign, productionNotes].some(value => value.length > 4000) ||
+    caption.length > 4000 ||
+    objective.length > 250
+  ) {
+    return { ok: false as const, error: "Detail konten terlalu panjang." };
+  }
+
+  const copywritingDocumentUrl = text(form, "copywriting_document_url");
+  if (copywritingDocumentUrl) {
+    try {
+      const url = new URL(copywritingDocumentUrl);
+      if (url.protocol !== "https:" || url.hostname !== "docs.google.com") {
+        return { ok: false as const, error: "URL dokumen harus berasal dari https://docs.google.com." };
+      }
+    } catch {
+      return { ok: false as const, error: "URL Google Docs tidak valid." };
+    }
+  }
+
+  const visualReferences = text(form, "visual_reference")
+    .split(/\r?\n/)
+    .map(value => value.trim())
+    .filter(Boolean);
+
+  if (visualReferences.some(url => !z.string().url().safeParse(url).success)) {
+    return { ok: false as const, error: "Referensi visual harus berupa URL yang valid." };
+  }
+
+  const { data: assignment } = await ctx.supabase
+    .from("client_packages")
+    .select("id")
+    .eq("client_id", clientId)
+    .eq("status", "active")
+    .order("start_date", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  const { data: content, error: contentError } = await ctx.supabase
+    .from("contents")
+    .insert({
+      client_id: clientId,
+      title,
+      content_type: type,
+      platform,
+      pillar_id: pillarId || null,
+      client_package_id: assignment?.id ?? null,
+      objective: objective || null,
+      brief: contentDescription || null,
+      content_description: contentDescription,
+      campaign,
+      key_message: keyMessage,
+      production_notes: productionNotes,
+      assigned_to: assignedTo || null,
+      caption: caption || null,
+      workflow_status: status,
+      created_by: ctx.user.id,
+    })
+    .select("id")
+    .single();
+
+  if (contentError || !content) {
+    return { ok: false as const, error: "Konten gagal dibuat. Silakan coba kembali." };
+  }
+
+  const briefPayload = {
+    visual_reference: visualReferences,
+    copywriting_document_url: copywritingDocumentUrl,
+  };
+
+  const existingBrief = await ctx.supabase
+    .from("content_creative_briefs")
+    .select("id")
+    .eq("content_id", content.id)
+    .maybeSingle();
+
+  let briefError = existingBrief.error;
+
+  if (!briefError) {
+    const result = existingBrief.data
+      ? await ctx.supabase
+          .from("content_creative_briefs")
+          .update(briefPayload)
+          .eq("content_id", content.id)
+      : await ctx.supabase
+          .from("content_creative_briefs")
+          .insert({
+            ...briefPayload,
+            content_id: content.id,
+            created_by: ctx.user.id,
+          });
+
+    briefError = result.error;
+  }
+
+  revalidateWorkspace(clientId, content.id);
+
+  if (briefError) {
+    return {
+      ok: true as const,
+      contentId: content.id,
+      clientId,
+      warning: "Konten berhasil dibuat, tetapi dokumen kreatif belum tersimpan. Silakan simpan ulang dari halaman detail.",
+    };
+  }
+
+  return {
+    ok: true as const,
+    contentId: content.id,
+    clientId,
+  };
+}
 export async function updatePlannerContent(contentId: string, form: FormData) {
   const ctx = await getActiveWorkspaceContext(); if (!ctx) redirect("/login");
   if (!uuid.safeParse(contentId).success) fail("/content", "Konten tidak valid.");
@@ -251,3 +411,270 @@ function parseLocalDateTime(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null;
   const date = new Date(`${value}:00+07:00`); return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
+
+// ===== RECOVERED SERVER ACTIONS =====
+
+function packageReturnPath(value: string): string {
+  if (value === "/packages") return value;
+  const match = /^\/clients\/([0-9a-f-]{36})\?tab=packages(?:&view=(?:catalog|client))?$/i.exec(value);
+  if (match && uuid.safeParse(match[1]).success) return value;
+  return "/packages";
+}
+
+function isValidDateOnly(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000")) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+export async function saveClientBrandStrategy(clientId: string, input: unknown) {
+  const ctx = await getActiveWorkspaceContext();
+  if (!ctx) return { ok: false, message: "Sesi tidak valid. Masuk kembali untuk melanjutkan." };
+  if (!uuid.safeParse(clientId).success) return { ok: false, message: "Client tidak valid." };
+
+  const parsed = clientBrandStrategySubmissionSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, message: parsed.error.issues[0]?.message ?? "Periksa kembali informasi strategi brand." };
+  }
+
+  const { data: client, error: clientError } = await ctx.supabase
+    .from("clients").select("id").eq("id", clientId).is("deleted_at", null).maybeSingle();
+
+  if (clientError || !client) return { ok: false, message: "Client tidak ditemukan atau tidak dapat diakses." };
+
+  const { data: current, error: currentError } = await ctx.supabase
+    .from("client_briefs").select("id,additional_notes").eq("client_id", clientId).maybeSingle();
+
+  if (currentError) {
+    console.error("Could not load client brief before saving strategy.", currentError);
+    return { ok: false, message: "Strategi brand gagal disimpan. Coba lagi." };
+  }
+
+  const payload = {
+    ...mapClientBrandStrategyToBrief(parsed.data),
+    additional_notes: preserveFixtureMetadata(current?.additional_notes ?? "", parsed.data.strategyNotes),
+  };
+
+  const result = current
+    ? await ctx.supabase.from("client_briefs").update(payload).eq("client_id", clientId).select("id").single()
+    : await ctx.supabase.from("client_briefs").insert({
+        ...payload, client_id: clientId, created_by: ctx.user.id,
+      }).select("id").single();
+
+  if (result.error) {
+    console.error("Could not save client brand strategy.", result.error);
+    return { ok: false, message: "Strategi brand gagal disimpan. Periksa migration client brief lalu coba lagi." };
+  }
+
+  revalidatePath(`/clients/${clientId}`);
+  revalidatePath(`/clients/${clientId}/portfolio`);
+  revalidatePath("/clients");
+  return { ok: true };
+}
+
+export async function assignClientPackageFromServices(clientId: string, input: unknown) {
+  const ctx = await getActiveWorkspaceContext();
+  if (!ctx) return { ok: false, message: "Sesi tidak valid. Masuk kembali untuk melanjutkan." };
+  if (!uuid.safeParse(clientId).success) return { ok: false, message: "Client tidak valid." };
+
+  const parsed = serviceAssignmentInputSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, message: parsed.error.issues[0]?.message ?? "Periksa kembali paket dan periode layanan." };
+  }
+
+  const { packageId, startDate, endDate } = parsed.data;
+  const { data: assignmentId, error } = await ctx.supabase.rpc("assign_client_package", {
+    p_client_id: clientId,
+    p_package_id: packageId,
+    p_start_date: startDate,
+    p_end_date: endDate || null,
+  });
+
+  if (error || !assignmentId) {
+    if (error) console.error("Could not assign client package from services.", error);
+    return {
+      ok: false,
+      message: error?.message.includes("active_client_package_exists")
+        ? "Client sudah memiliki layanan aktif. Selesaikan atau batalkan sebelum menetapkan paket baru."
+        : error?.message.includes("client_package_period_overlap")
+          ? "Periode layanan bertabrakan dengan paket yang sedang dijeda."
+          : "Assignment paket gagal disimpan. Periksa paket dan periode layanan.",
+    };
+  }
+
+  revalidateWorkspace(clientId);
+  return { ok: true };
+}
+
+export async function updateClientPackageStatusFromServices(
+  clientId: string,
+  assignmentId: string,
+  input: unknown,
+) {
+  const ctx = await getActiveWorkspaceContext();
+  if (!ctx) return { ok: false, message: "Sesi tidak valid. Masuk kembali untuk melanjutkan." };
+
+  if (!uuid.safeParse(clientId).success || !uuid.safeParse(assignmentId).success) {
+    return { ok: false, message: "Data assignment tidak valid." };
+  }
+
+  const parsed = clientPackageStatusUpdateSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: "Status layanan tidak valid." };
+
+  if (
+    parsed.data === "cancelled" &&
+    !await canManageOperationalArchives(ctx.supabase)
+  ) {
+    return { ok: false, message: "Hanya owner atau admin dengan kapabilitas arsip yang dapat membatalkan assignment." };
+  }
+
+  const { data: updated, error } = await ctx.supabase
+    .from("client_packages")
+    .update({ status: parsed.data })
+    .eq("id", assignmentId)
+    .eq("client_id", clientId)
+    .eq("status", "active")
+    .select("id")
+    .maybeSingle();
+
+  if (error) {
+    console.error("Could not update client package status from services.", error);
+    return { ok: false, message: "Status paket gagal diperbarui. Coba kembali." };
+  }
+
+  if (!updated) return { ok: false, message: "Assignment aktif tidak ditemukan atau sudah berubah." };
+
+  revalidateWorkspace(clientId);
+  return { ok: true };
+}
+
+export async function archiveStoryboardRow(contentId: string, rowId: string, storyboardId: string) {
+  const ctx = await getActiveWorkspaceContext();
+  if (!ctx) redirect("/login");
+
+  if (!await canManageOperationalArchives(ctx.supabase)) {
+    fail(`/content/${contentId}?tab=storyboard`, "Hanya owner atau admin dengan kapabilitas arsip yang dapat mengarsipkan baris storyboard.");
+  }
+
+  const { error } = await ctx.supabase.from("content_storyboard_rows").update({
+    archived_at: new Date().toISOString(),
+    archived_by: ctx.user.id,
+  }).eq("id", rowId).eq("storyboard_id", storyboardId).is("archived_at", null);
+
+  if (error) fail(`/content/${contentId}?tab=storyboard`, "Baris storyboard gagal diarsipkan.");
+  revalidateWorkspace(undefined, contentId);
+  saved(`/content/${contentId}?tab=storyboard`);
+}
+
+export async function restoreStoryboardRow(contentId: string, rowId: string, storyboardId: string) {
+  const ctx = await getActiveWorkspaceContext();
+  if (!ctx) redirect("/login");
+
+  if (!await canManageOperationalArchives(ctx.supabase)) {
+    fail(`/content/${contentId}?tab=storyboard`, "Hanya owner atau admin dengan kapabilitas arsip yang dapat memulihkan baris storyboard.");
+  }
+
+  const { error } = await ctx.supabase.from("content_storyboard_rows").update({
+    archived_at: null,
+    archived_by: null,
+  }).eq("id", rowId).eq("storyboard_id", storyboardId).not("archived_at", "is", null);
+
+  if (error) fail(`/content/${contentId}?tab=storyboard`, "Baris storyboard gagal dipulihkan.");
+  revalidateWorkspace(undefined, contentId);
+  saved(`/content/${contentId}?tab=storyboard`);
+}
+
+export async function saveWorkspacePackage(form: FormData) {
+  const returnTo = packageReturnPath(text(form, "return_to"));
+  const ctx = await getActiveWorkspaceContext();
+  if (!ctx) redirect("/login");
+
+  const packageId = text(form, "package_id");
+  const packageName = text(form, "package_name");
+  const description = text(form, "description");
+  const priceRaw = text(form, "base_price");
+  const quotasRaw = text(form, "quotas");
+
+  if (packageId && !uuid.safeParse(packageId).success) fail(returnTo, "ID package tidak valid.");
+  if (!packageName) fail(returnTo, "Nama package wajib diisi.");
+
+  const price = Number(priceRaw);
+  if (!Number.isFinite(price) || price < 0) fail(returnTo, "Harga package tidak valid.");
+
+  let quotas: Array<{ content_type: string; quota: number }>;
+  try {
+    const parsed: unknown = JSON.parse(quotasRaw || "[]");
+    if (!Array.isArray(parsed)) throw new Error("Invalid quotas");
+
+    quotas = parsed.map((item: unknown) => {
+      if (!item || typeof item !== "object") throw new Error("Invalid quota entry");
+      const row = item as Record<string, unknown>;
+
+      if (
+        typeof row.content_type !== "string" ||
+        !row.content_type.trim() ||
+        !Number.isInteger(Number(row.quota)) ||
+        Number(row.quota) < 0
+      ) throw new Error("Invalid quota entry");
+
+      return { content_type: row.content_type.trim(), quota: Number(row.quota) };
+    });
+
+    const uniqueTypes = new Set(quotas.map(item => item.content_type.toLowerCase()));
+    if (uniqueTypes.size !== quotas.length) throw new Error("Duplicate content type");
+  } catch {
+    fail(returnTo, "Data kuota tidak valid.");
+  }
+
+  const { error } = await ctx.supabase.rpc("save_workspace_package", {
+    p_package_id: packageId || null,
+    p_package_name: packageName,
+    p_description: description,
+    p_base_price: price,
+    p_quotas: quotas,
+  });
+
+  if (error) {
+    fail(returnTo, error.code === "23505" ? "Nama package sudah digunakan." : `Package gagal disimpan: ${error.message}`);
+  }
+
+  revalidatePath("/packages");
+  revalidatePath("/clients");
+  if (returnTo.startsWith("/clients/")) revalidatePath(returnTo.split("?")[0]);
+  saved(returnTo);
+}
+
+async function setWorkspacePackageStatus(
+  packageId: string,
+  status: "active" | "archived",
+  requestedReturnTo = "/packages",
+) {
+  const returnTo = packageReturnPath(requestedReturnTo);
+  const ctx = await getActiveWorkspaceContext();
+  if (!ctx) redirect("/login");
+
+  if (!uuid.safeParse(packageId).success) fail(returnTo, "ID package tidak valid.");
+  if (!["active", "archived"].includes(status)) fail(returnTo, "Status package tidak valid.");
+
+  const { error } = await ctx.supabase.from("packages").update({ status }).eq("id", packageId);
+  if (error) fail(returnTo, `Status package gagal diperbarui: ${error.message}`);
+
+  revalidatePath("/packages");
+  revalidatePath("/clients");
+  if (returnTo.startsWith("/clients/")) revalidatePath(returnTo.split("?")[0]);
+  saved(returnTo);
+}
+
+export async function archiveWorkspacePackage(form: FormData) {
+  const packageId = text(form, "package_id");
+  const returnTo = packageReturnPath(text(form, "return_to"));
+  return setWorkspacePackageStatus(packageId, "archived", returnTo);
+}
+
+export async function restoreWorkspacePackage(form: FormData) {
+  const packageId = text(form, "package_id");
+  const returnTo = packageReturnPath(text(form, "return_to"));
+  return setWorkspacePackageStatus(packageId, "active", returnTo);
+}
+
+// ===== END RECOVERED SERVER ACTIONS =====
