@@ -2,7 +2,7 @@
 
 ## Verified current model
 
-The current schema uses `agency_members` with `owner/admin/member`, `is_active` and `can_manage_members`; member ID is expected to equal `auth.uid()`. Migration SQL installs a role guard that prevents non-owners from assigning/removing owner status and protects the last active owner. `can_manage_agency_members()` recognizes active owner/admin. Source has no invitation or member-management screen/actions; settings actions currently save agency settings, billing profile and task notification preferences.
+The current schema uses `agency_members.role` values `owner`, `admin`, and `member`; active membership ID is expected to equal `auth.uid()`. Migration SQL prevents non-owners from assigning/removing owner status and protects the last active owner. The current `can_manage_agency_members()` returns true for an active owner or the member designated by `agency_settings.access_manager_member_id`; an `admin` role alone is not sufficient. Source has no invitation or member-management screen/actions; settings actions currently save agency settings, billing profile and task notification preferences.
 
 The proposed roles in the product brief do not map 1:1 to those current roles. Do not hardcode named people in authorization code or use display labels as permission checks.
 
@@ -99,4 +99,16 @@ Every server action, API route, worker operation and database query must enforce
 
 ## Open mapping
 
-The user-provided initial roster is not provisioned. Resolve how `HEAD_OF_AGENCY` maps to an owner-like immutable capability and whether there must be one or multiple workspace owners. Decide whether `DEVELOPER` can manage integrations only or also deploy/operate production. Keep finance grants separate pending approval.
+On 2026-11-08, the requester explicitly approved multiple workspace owners and approved Imam Gunawan and Ananda Abiyyu Saqib for the existing `owner` role. The guarded database assignment is documented in `../database/approved-owner-role-assignment.sql` and remains pending execution by an authorized Supabase operator. This conflicts with the current single-owner guard; do not treat either policy as deployed or change the invariant without an explicit resolution. This approval does not grant separate finance capabilities. Other roster provisioning and developer capability decisions remain open.
+
+## Phase 1 local hardening
+
+The local, unexecuted Phase 1 migration maps archive/restore to an active owner or an active admin with the separate `operational.archive.manage` grant. Only an active Owner can grant or revoke it, and both operations require a reason and produce an audit event. `can_manage_agency_members()` does not imply archive capability. The local workspace-access migration permits multiple active Owners while retaining last-active-Owner protection and Owner-only Admin assignment. Phase 1 denies authenticated hard delete on listed operational and finance tables, restricts invoice/payment/document/PDF access to explicit finance capabilities, and adds operation audit events. Owners receive explicit finance override; admin/member finance access remains grant-based. See [phase-1-permission-matrix.md](./phase-1-permission-matrix.md) for action-level detail and rollout caveats.
+
+The local Finance schema remains incomplete: checked-in migrations do not define `finance_permission_grants` or `finance_report_export_logs`. Phase 1 accesses these optional objects only through existence checks and dynamic SQL; it does not create replacement tables. The migration chain is not validated for rollout until the missing Finance schema dependencies are reconciled.
+
+## Permission-aware navigation implementation
+
+The sidebar configuration is centralized in `src/lib/workspace-navigation.ts`. Finance entries use the existing `finance.*` grant identifiers, and Leader Hub visibility uses the existing `leader_access` assignment. The navigation access endpoint returns user-scoped, non-cacheable data; unresolved or unavailable access fails closed for those menu groups. Saved and recent-page shortcuts are filtered using the same visible routes.
+
+Finance and Leader Hub pages and API operations retain their existing server-side checks. Invoice read pages require `finance.read` through the shared finance page-access helper. Invoice create, edit, issue, cancel, payment, revision, and export controls and server actions use the corresponding existing `finance.transaction.*` and `finance.report.export` capabilities specified by the local Phase 1 permission matrix; no new permission identifiers are introduced. This repository does not currently define a workspace feature-entitlement catalog, so feature-restricted navigation remains hidden unless a supported feature source explicitly enables it. This implementation does not modify database schemas or RLS policies; the local Phase 1 migration remains unexecuted and must be reconciled before rollout.

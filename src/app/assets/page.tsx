@@ -1,5 +1,5 @@
-import { ModulePlaceholder } from "@/components/module-placeholder";
+import { notFound } from "next/navigation";
 
-export default function AssetLibraryPage() {
-  return <ModulePlaceholder title="Asset Library" section="Studio Resources / Asset Library" description="A future catalog for reusable agency and client assets." />;
+export default function AssetLibraryPage(): never {
+  notFound();
 }

@@ -1,12 +1,12 @@
 # Open decisions
 
-These questions affect schema, access control or migration semantics. Recommendations are proposals; none is silently treated as approved. Highest priority items should be resolved before migration design is converted into executable SQL.
+These questions affect schema, access control or migration semantics. Recommendations are proposals; locally selected decisions are identified explicitly and do not imply remote approval. Highest priority items should be resolved before any remote migration is executed.
 
 | Priority | Decision | Options | Recommendation | Impact if unresolved |
 |---|---|---|---|---|
-| Critical | Reconcile 13 local migration files with 12 remote ledger entries, including timestamp/name drift and the latest local-only file | Restore a known matching branch; formally repair ledger after evidence; create forward reconciliation migration | First compare applied bodies/schema effects and remote ledger in read-only manner, capture backup; only then approve an explicit repair/forward plan | Any migration can duplicate or omit production changes; unsafe to push schema work |
+| Critical | Reconcile the local migration set with the remote ledger, including timestamp/name drift and local-only files | Restore a known matching branch; formally repair ledger after evidence; create forward reconciliation migration | First compare applied bodies/schema effects and remote ledger in read-only manner, capture backup; only then approve an explicit repair/forward plan | Any migration can duplicate or omit production changes; unsafe to push schema work |
 | Critical | Workspace tenancy mapping from current `agency_members` and 43-table schema | One workspace for BABE; future multi-workspace; tenant ownership on all tables | Model one initial workspace but use workspace-scoped keys from outset; map existing agency membership without changing auth UUID | Determines all FK/RLS design and client data isolation |
-| Critical | Finance capability/role model and separation of duties | Admin inherits finance; explicit finance operator/approver; owner-only; dual approval thresholds | Capability permissions independent from creative/admin role; separate draft, approve/post, close/reverse permissions; require owner approval | Controls RLS, posting RPC and finance UI; exact role names remain open |
+| Critical | Finance capability/role model and separation of duties | Admin inherits finance; explicit finance operator/approver; owner-only; dual approval thresholds | **Chosen for the local MVP:** explicit per-member capabilities, no access by default; only the owner may manage grants, and owner/admin roles do not imply finance access. No dual-approval or close-period capability is implemented. | Capability boundary is defined locally; production grant/bootstrap and remote migration remain blocked by the migration/recovery gate |
 | Critical | Migration disposition of existing invoices/payments | Leave isolated legacy; bridge each invoice/payment to GL; eventually retire | Keep unchanged/outside MVP; any later bridge must be explicitly approved and reconciled, never auto-count invoice/payment plus GL | Existing invoice totals could otherwise double count or be lost |
 | High | Stable client/project semantics for profitability | Client-only attribution; project records; both client and project | Add projects as optional analytic dimension, with client required; ensure project belongs to that client | Determines journal-line and allocation FKs/report grouping |
 | High | Cash vs accrual rules and chart of accounts | One basis only initially; support both from same journals; hybrid rules | Build one accrual-capable ledger; derive cash basis from cash-account movements and approved recognition rules; accountant reviews chart | Financial statements may be mislabeled or incomparable without formal rules |
@@ -22,13 +22,13 @@ These questions affect schema, access control or migration semantics. Recommenda
 
 ## Assumptions used for this draft
 
-- One BABE workspace is the initial production tenant, though schema is tenant-scoped.
+- One BABE workspace is the only supported tenant in the local MVP; multi-workspace isolation is not implemented.
 - IDR is the only MVP currency; no payroll, invoice management, tax filing, budgeting or payment gateway is included in proposed new finance domain.
 - Supabase Auth remains the identity provider; no parallel passwords or local auth table.
 - Drive stores binary data; PostgreSQL stores references and queryable metadata.
 - Monthly/social reports are separate; published performance is publication-specific; final report versions and posted journals are immutable.
-- Existing schema remains in place until an approved mapping/cutover is produced. This design creates no schema change.
+- Existing invoice schema remains unchanged and is not bridged into cash transactions. A local finance migration has been authored but remains unapplied pending the required backup, restore, history reconciliation, and schema/RLS review.
 
 ## Approval gate
 
-Before the first schema migration, the project owner should decide the first four critical items and approve the migration reconciliation plan. Finance role names and thresholds can stay configurable, but the capability boundaries and who may post/close must be agreed before enabling finance writes.
+Finance capabilities were selected for a local implementation. Before any remote schema change, the project owner must still clear the migration reconciliation and recovery gates, verify the migration/RLS definitions against the remote catalog, and approve a specific execution plan. The migration has not been applied, and no remote data or permissions were changed.

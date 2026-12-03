@@ -1,4 +1,4 @@
-# System architecture — BABE CONTENT STUDIO
+# System architecture - BABE CONTENT STUDIO
 
 Status dokumen: rancangan target berdasarkan audit Prompt 01. Ini bukan deskripsi seluruh sistem yang sudah berjalan.
 
@@ -69,7 +69,7 @@ flowchart LR
 
 ## Kondisi aktual vs rancangan
 
-Source saat ini sudah memiliki route dan schema awal untuk clients, content, approval, tasks, performance/reports, documents/invoices, Supabase Auth, Drive, dan worker PDF/reminder. Belum ada domain finance double-entry, Asset Library, manifest package yang dapat direproduksi, generated DB types, atau bukti deployment Vercel aktif. Diagram di atas adalah target yang direkomendasikan.
+Source saat ini memiliki route dan schema awal untuk clients, content, approval, tasks, performance/reports, documents/invoices, Asset Library, Supabase Auth, Drive, dan worker PDF/reminder. Asset Library menggunakan `agency_documents` sebagai katalog bersama, menghubungkan content melalui `content_document_links`, dan tetap menyimpan file di Google Drive agency. Belum ada domain finance double-entry, manifest package yang dapat direproduksi, generated DB types, atau bukti deployment Vercel aktif. Diagram di atas adalah target yang direkomendasikan.
 
 ## Batas deployment
 

@@ -4,6 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/env";
+import { activateInvitedMemberAction } from "@/app/actions/settings-actions";
+import { InvitationActivation } from "@/components/settings-forms";
 
 export function ForgotPasswordForm() {
   const [email, setEmail] = useState("");
@@ -23,24 +25,24 @@ export function ForgotPasswordForm() {
         redirectTo: `${window.location.origin}/auth/callback?flow=recovery`,
       });
       if (requestError) throw requestError;
-      setMessage("If an account matches that email, a password reset link will arrive shortly.");
+      setMessage("Kalau email ini terdaftar, tautan reset akan segera dikirim.");
     } catch {
-      setError("Could not request a reset link. Check the Supabase redirect URL configuration and try again.");
+      setError("Tautan reset belum bisa dikirim. Coba lagi, atau hubungi admin workspace.");
     } finally {
       setBusy(false);
     }
   }
 
   return <form className="login-form" onSubmit={submit}>
-    <label htmlFor="recovery-email">Email address</label>
-    <input id="recovery-email" type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} placeholder="you@babeagency.com" />
-    {!configured && <div className="setup-notice" role="status">Add the public Supabase URL and anon key to <code>.env.local</code> to enable password recovery.</div>}
+    <label htmlFor="recovery-email">Email kerja</label>
+    <input id="recovery-email" type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} placeholder="nama@babeagency.com" />
+    {!configured && <div className="setup-notice" role="status">Pemulihan password belum aktif. Tambahkan Supabase URL dan anon key ke <code>.env.local</code>.</div>}
     {error && <div className="form-error" role="alert">{error}</div>}
     {message && <div className="setup-notice" role="status">{message}</div>}
-    <button className="button button-primary login-submit" type="submit" disabled={busy || !configured}>
-      {busy ? "Sending link…" : "Send reset link"}
+    <button className="button button-primary login-submit" type="submit" disabled={busy || !configured} aria-busy={busy || undefined}>
+      {busy ? "Mengirim tautan…" : "Kirim tautan reset"}
     </button>
-    <div className="login-recovery-link"><Link href="/login">Back to sign in</Link></div>
+    <div className="login-recovery-link"><Link href="/login">Kembali ke halaman masuk</Link></div>
   </form>;
 }
 
@@ -50,6 +52,7 @@ export function UpdatePasswordForm({ flow = "recovery" }: { flow?: "invite" | "r
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [activationPending, setActivationPending] = useState(false);
   const configured = isSupabaseConfigured();
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -57,11 +60,11 @@ export function UpdatePasswordForm({ flow = "recovery" }: { flow?: "invite" | "r
     setMessage(null);
     setError(null);
     if (password.length < 8) {
-      setError("Use a password with at least 8 characters.");
+      setError("Password harus terdiri dari minimal 8 karakter.");
       return;
     }
     if (password !== confirmation) {
-      setError("The passwords do not match.");
+      setError("Kedua password belum sama.");
       return;
     }
     setBusy(true);
@@ -71,21 +74,32 @@ export function UpdatePasswordForm({ flow = "recovery" }: { flow?: "invite" | "r
       if (updateError) throw updateError;
       setPassword("");
       setConfirmation("");
-      setMessage(flow === "invite" ? "Your account is activated. You can now sign in." : "Your password has been updated. You can now sign in.");
+      if (flow === "invite") {
+        const activation = await activateInvitedMemberAction();
+        if (activation.status !== "success") {
+          setActivationPending(true);
+          setError(activation.message);
+        } else {
+          setMessage(activation.message);
+        }
+      } else {
+        setMessage("Password berhasil diperbarui. Silakan masuk kembali.");
+      }
     } catch {
-      setError("This reset link is invalid or expired. Request a new link and try again.");
+      setError("Tautan reset tidak valid atau sudah kedaluwarsa. Minta tautan baru untuk melanjutkan.");
     } finally {
       setBusy(false);
     }
   }
 
   return <form className="login-form" onSubmit={submit}>
-    <label htmlFor="new-password">{flow === "invite" ? "Create password" : "New password"}</label>
+    <label htmlFor="new-password">{flow === "invite" ? "Buat password" : "Password baru"}</label>
     <input id="new-password" type="password" autoComplete="new-password" minLength={8} required value={password} onChange={event => setPassword(event.target.value)} />
-    <label htmlFor="confirm-password">{flow === "invite" ? "Confirm password" : "Confirm new password"}</label>
+    <label htmlFor="confirm-password">Ulangi password</label>
     <input id="confirm-password" type="password" autoComplete="new-password" minLength={8} required value={confirmation} onChange={event => setConfirmation(event.target.value)} />
     {error && <div className="form-error" role="alert">{error}</div>}
-    {message && <div className="setup-notice" role="status">{message} <Link href="/login">Sign in</Link></div>}
-    {!message && <button className="button button-primary login-submit" type="submit" disabled={busy || !configured}>{busy ? "Saving password…" : flow === "invite" ? "Activate account" : "Update password"}</button>}
+    {message && <div className="setup-notice" role="status">{message} {flow !== "invite" && <Link href="/login">Masuk</Link>}</div>}
+    {activationPending && <InvitationActivation onComplete={() => { setActivationPending(false); setError(""); setMessage("Akun aktif. Kamu dapat mulai menggunakan workspace."); }} />}
+    {!message && !activationPending && <button className="button button-primary login-submit" type="submit" disabled={busy || !configured} aria-busy={busy || undefined}>{busy ? "Menyimpan password…" : flow === "invite" ? "Aktifkan akun" : "Simpan password baru"}</button>}
   </form>;
 }

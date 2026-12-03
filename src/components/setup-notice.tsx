@@ -1,5 +1,12 @@
-import Link from "next/link";
-
 export function SetupNotice() {
-  return <main className="access-page"><div className="access-mark">b.</div><h1>Connect your workspace</h1><p>Supabase credentials are not configured yet. Add the project URL and anon key to <code>.env.local</code>, apply the foundation migration, then sign in with an invited member account.</p><Link className="button" href="/">Return to overview</Link></main>;
+  return <main className="access-page">
+    <div className="access-mark">b.</div>
+    <p className="login-eyebrow">WORKSPACE SETUP</p>
+    <h1>Workspace belum tersambung</h1>
+    <p role="status">BABE AGENCY belum dapat memuat workspace karena koneksi Supabase belum dikonfigurasi.</p>
+    <div className="setup-notice">
+      <p>Untuk development lokal, konfigurasi URL project dan anon key Supabase dari environment yang disetujui di <code>.env.local</code>. Jangan gunakan kredensial Production atau Staging untuk pemeriksaan ini.</p>
+      <p>Pemilik project perlu memastikan schema yang diperlukan dan membership aktif sudah tersedia. Setelah konfigurasi lokal disiapkan, mulai ulang server lalu masuk dengan akun anggota aktif.</p>
+    </div>
+  </main>;
 }

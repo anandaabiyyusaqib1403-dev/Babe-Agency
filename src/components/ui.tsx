@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DismissibleDetails } from "@/components/disclosure";
 import type {
   ButtonHTMLAttributes,
   HTMLAttributes,
@@ -9,13 +10,13 @@ import type {
 } from "react";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "secondary" | "quiet";
+  variant?: "primary" | "secondary" | "quiet" | "tertiary" | "outline" | "destructive" | "ghost" | "icon";
   loading?: boolean;
 };
 
 export function Button({ variant = "secondary", className = "", type = "button", loading = false, disabled, children, ...props }: ButtonProps) {
   return <button type={type} className={`ui-button ui-button-${variant}${loading ? " ui-button-loading" : ""} ${className}`} disabled={disabled || loading} aria-busy={loading || undefined} {...props}>
-    {loading && <span className="ui-button-spinner" aria-hidden="true" />}{children}
+    {children}
   </button>;
 }
 
@@ -41,7 +42,7 @@ export function Radio({ className = "", ...props }: CheckProps) {
   return <input type="radio" className={`ui-check ${className}`} {...props} />;
 }
 
-export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "success" | "warning" | "danger" }) {
+export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "success" | "warning" | "danger" | "info" | "pending" | "progress" | "failed" | "draft" | "archived" | "cancelled" }) {
   return <span className={`ui-badge ui-badge-${tone}`}>{children}</span>;
 }
 
@@ -62,18 +63,42 @@ export function Card({ children, className = "", ...props }: HTMLAttributes<HTML
 }
 
 export function Table({ children, className = "", label }: { children: ReactNode; className?: string; label?: string }) {
-  return <div className="ui-table-wrap" role="region" aria-label={label ?? "Scrollable data table"} tabIndex={0}><table className={`ui-table ${className}`}>{children}</table></div>;
+  return <div className="ui-table-wrap" role="region" aria-label={label ?? "Tabel data yang bisa digulir"} tabIndex={0}><table className={`ui-table ${className}`}>{children}</table></div>;
 }
 
-export function SearchBar({ label, placeholder, name = "q", className = "" }: { label: string; placeholder: string; name?: string; className?: string }) {
+export function SearchBar({
+  label,
+  placeholder,
+  name = "q",
+  className = "",
+  defaultValue,
+  value,
+  onChange,
+}: {
+  label: string;
+  placeholder: string;
+  name?: string;
+  className?: string;
+  defaultValue?: string;
+  value?: string;
+  onChange?: InputHTMLAttributes<HTMLInputElement>["onChange"];
+}) {
   return <label className={`ui-search-bar ${className}`}>
     <svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.5" /><path d="m13 13 4 4" /></svg>
     <span className="visually-hidden">{label}</span>
-    <input type="search" name={name} aria-label={label} placeholder={placeholder} />
+    <input
+      type="search"
+      name={name}
+      aria-label={label}
+      placeholder={placeholder}
+      defaultValue={defaultValue}
+      value={value}
+      onChange={onChange}
+    />
   </label>;
 }
 
-export function FilterBar({ children, label = "Filters", className = "" }: { children: ReactNode; label?: string; className?: string }) {
+export function FilterBar({ children, label = "Filter", className = "" }: { children: ReactNode; label?: string; className?: string }) {
   return <div className={`ui-filter-bar ${className}`} role="group" aria-label={label}>{children}</div>;
 }
 
@@ -85,23 +110,23 @@ export function DetailPanel({ title, children, className = "", ...props }: HTMLA
   return <aside className={`ui-detail-panel ${className}`} aria-label={title} {...props}><h2>{title}</h2>{children}</aside>;
 }
 
-export function Tabs({ children, label = "Section tabs" }: { children: ReactNode; label?: string }) {
+export function Tabs({ children, label = "Navigasi bagian" }: { children: ReactNode; label?: string }) {
   return <nav className="ui-tabs" aria-label={label}>{children}</nav>;
 }
 
 export function Dropdown({ label, children }: { label: string; children: ReactNode }) {
-  return <details className="ui-dropdown"><summary>{label}<span className="ui-dropdown-caret" aria-hidden="true" /></summary><div className="ui-dropdown-menu">{children}</div></details>;
+  return <DismissibleDetails className="ui-dropdown"><summary>{label}<span className="ui-dropdown-caret" aria-hidden="true" /></summary><div className="ui-dropdown-menu">{children}</div></DismissibleDetails>;
 }
 
 export function Tooltip({ label, children }: { label: string; children: ReactNode }) {
-  return <span className="ui-tooltip" title={label}>{children}</span>;
+  return <span className="ui-tooltip" title={label} data-tooltip={label}>{children}</span>;
 }
 
 export function Pagination({ page, pages, onPageChange }: { page: number; pages: number; onPageChange: (page: number) => void }) {
-  return <nav className="ui-pagination" aria-label="Pagination">
-    <Button disabled={page <= 1} aria-label="Previous page" onClick={() => onPageChange(page - 1)}>Previous</Button>
-    <span aria-live="polite">Page {page} of {pages}</span>
-    <Button disabled={page >= pages} aria-label="Next page" onClick={() => onPageChange(page + 1)}>Next</Button>
+  return <nav className="ui-pagination" aria-label="Navigasi halaman">
+    <Button disabled={page <= 1} aria-label="Halaman sebelumnya" onClick={() => onPageChange(page - 1)}>Sebelumnya</Button>
+    <span aria-live="polite">Halaman {page} dari {pages}</span>
+    <Button disabled={page >= pages} aria-label="Halaman berikutnya" onClick={() => onPageChange(page + 1)}>Berikutnya</Button>
   </nav>;
 }
 
@@ -118,15 +143,14 @@ export function Skeleton({ className = "", ...props }: HTMLAttributes<HTMLDivEle
   return <div className={`ui-skeleton ${className}`} aria-hidden="true" {...props} />;
 }
 
-export function LoadingState({ label = "Loading" }: { label?: string }) {
+export function LoadingState({ label = "Memuat..." }: { label?: string }) {
   return <div className="ui-loading" role="status"><span className="ui-loading-indicator" aria-hidden="true" />{label}</div>;
 }
 
 export function EmptyState({ title, children, action, className = "" }: { title: string; children: ReactNode; action?: ReactNode; className?: string }) {
-  return <section className={`ui-empty-state ${className}`}>
+  return <section className={`ui-empty-state ${className}`} role="status">
     <h2>{title}</h2>
     <p>{children}</p>
     {action}
   </section>;
 }
-

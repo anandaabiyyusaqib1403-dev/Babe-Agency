@@ -358,7 +358,7 @@ as $$ declare recipient uuid; content_title text; kind text; label text; key tex
   end if;
   if recipient is null then return new; end if;
   insert into public.notifications(recipient_user_id,notification_type,title,message,reference_type,reference_id,deduplication_key)
-  values(recipient,kind,label,content_title||' — '||replace(new.approval_status,'_',' '),'content_approval',new.id,key) on conflict(deduplication_key) do nothing;
+  values(recipient,kind,label,content_title||' - '||replace(new.approval_status,'_',' '),'content_approval',new.id,key) on conflict(deduplication_key) do nothing;
   return new;
 end $$;
 create trigger content_approvals_notify_insert after insert on public.content_approvals for each row execute function public.notify_approval_change();

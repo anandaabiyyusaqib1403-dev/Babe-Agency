@@ -2,5 +2,25 @@ node_modules/
 .next/
 .env*
 !.env.example
+!.env.staging.example
+.env.staging.local
+**/.auth/
+**/*storage-state*.json
+playwright-report/
+test-results/
 .upload-manifest.tmp
 
+.vercel/
+*.pem
+*.tsbuildinfo
+*.backup
+*.backup-*
+*.bak
+*.bak-*
+*.broken*
+*.disabled.*
+*.old-*
+recovered-all-sources/
+.perf-*/
+/yang harus dipelajari/
+/supabase.zip

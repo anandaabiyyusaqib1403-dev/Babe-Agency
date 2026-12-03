@@ -1,88 +1,389 @@
-export const instant = false;
 import Link from "next/link";
 import { Button, Input, Select, Table, Textarea } from "@/components/ui";
 import { WorkspaceShell } from "@/components/workspace-shell";
 import { SetupNotice } from "@/components/setup-notice";
 import { getActiveWorkspaceContext } from "@/lib/workspace-access";
-import { Feedback } from "@/components/workspace/client-form";
-import { archiveClientPackage, archiveClientPillar, assignClientPackage, saveClientBrief, saveClientPillar, updateClientPackage } from "@/app/actions/workspace-actions";
+import { Feedback, WorkspaceSubmitButton } from "@/components/workspace/client-form";
+import { archiveClientPillar, assignClientPackageFromServices, saveClientBrief, saveClientBrandStrategy, saveClientPillar, updateClientPackageStatusFromServices } from "@/app/actions/workspace-actions";
+import { ClientWorkspaceOverview } from "@/components/workspace/client-workspace-overview";
+import { BrandMark } from "@/components/workspace/client-portfolio-grid";
+import { formatIdr, isFixtureMetadata, statusLabel as detailStatusLabel, stripFixtureMetadata } from "@/lib/client-detail-presentation";
+import ClientBrandStrategy from "@/components/clients/ClientBrandStrategy";
+import ClientServices from "@/components/clients/ClientServices";
+import { PackageManagement, type WorkspacePackage } from "@/components/workspace/package-management";
+import { mapClientServiceAssignments, mapClientServiceCatalog } from "@/lib/client-services";
+import { getInitialClientBrandStrategyData, type ClientBrandStrategyRecord } from "@/lib/client-brand-strategy";
+import "./workspace.css";
 
-const tabs = [["overview", "Overview"], ["brief", "Brief"], ["packages", "Packages"], ["strategy", "Content Strategy"], ["content", "Content"]] as const;
+const tabs = [
+  ["overview", "Ringkasan"],
+  ["brief", "Brief"],
+  ["packages", "Paket & Layanan"],
+  ["strategy", "Strategi konten"],
+  ["content", "Konten"],
+  ["activity", "Aktivitas"],
+] as const;
+
 type Params = Record<string, string | string[] | undefined>;
-const one = (p: Params, key: string) => typeof p[key] === "string" ? p[key] as string : "";
-const date = (value: string) => new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeZone: "Asia/Jakarta" }).format(new Date(`${value.slice(0, 10)}T00:00:00+07:00`));
+
+const one = (params: Params, key: string) =>
+  typeof params[key] === "string" ? params[key] : "";
+
+const date = (value: string) =>
+  new Intl.DateTimeFormat("id-ID", {
+    dateStyle: "medium",
+    timeZone: "Asia/Jakarta",
+  }).format(new Date(`${value.slice(0, 10)}T00:00:00+07:00`));
 
 export default async function ClientDetailPage({ params, searchParams }: { params: Promise<{ clientId: string }>; searchParams: Promise<Params> }) {
   const ctx = await getActiveWorkspaceContext(); if (!ctx) return <SetupNotice />;
   const [{ clientId }, query] = await Promise.all([params, searchParams]);
   const { data: client, error } = await ctx.supabase.from("clients").select("id,client_name,brand_name,contact_person,email,phone,address,industry,notes,status,created_at,updated_at").eq("id", clientId).is("deleted_at", null).maybeSingle();
-  if (error || !client) return <WorkspaceShell title="Client detail" section="Workspace / Clients" memberName={ctx.member.full_name} memberEmail={ctx.member.email}><p role="alert">Client tidak ditemukan atau tidak dapat dibuka.</p></WorkspaceShell>;
+  if (error || !client) return <WorkspaceShell title="Detail client" section="Ruang kerja / Client" memberName={ctx.member.full_name} memberEmail={ctx.member.email}><section className="workspace-panel"><p role="alert">Client tidak ditemukan atau tidak dapat dibuka.</p><Link className="ui-button" href="/clients">Kembali ke daftar client</Link></section></WorkspaceShell>;
   const activeTab = tabs.some(([key]) => key === one(query, "tab")) ? one(query, "tab") : "overview";
-  const [{ data: activePackage }, { data: pillars }, { data: contentRows }, { data: tasks }, { data: brief }, { data: allPackages }] = await Promise.all([
-    ctx.supabase.from("client_packages").select("id,package_name_snapshot,package_price_snapshot,start_date,end_date,status,package_id").eq("client_id", clientId).eq("status", "active").order("start_date", { ascending: false }).limit(1).maybeSingle(),
+  const serviceView = one(query, "view") === "catalog" ? "catalog" : "client";
+  const clientBrandName = stripFixtureMetadata(client.brand_name);
+  const clientDisplayName = stripFixtureMetadata(client.client_name) || clientBrandName;
+  const [{ data: activePackage, error: activePackageError }, { data: pillars }, { data: contentRows, error: contentLoadError }, { data: brief }, { data: allPackages, error: packageCatalogError }, { data: portfolioProfile }] = await Promise.all([
+    ctx.supabase.from("client_packages").select("id,package_name_snapshot,package_description_snapshot,package_price_snapshot,start_date,end_date,status,package_id").eq("client_id", clientId).eq("status", "active").order("start_date", { ascending: false }).limit(1).maybeSingle(),
     activeTab === "strategy" || activeTab === "content" ? ctx.supabase.from("content_pillars").select("id,pillar_name,description,status,objective,target_audience,content_direction,example_topics").eq("client_id", clientId).order("pillar_name").limit(100) : Promise.resolve({ data: [] }),
-    activeTab === "content" || activeTab === "overview" ? ctx.supabase.from("contents").select("id,title,content_type,platform,pillar_id,workflow_status,updated_at").eq("client_id", clientId).is("deleted_at", null).order("updated_at", { ascending: false }).limit(activeTab === "content" ? 50 : 5) : Promise.resolve({ data: [] }),
-    activeTab === "overview" ? ctx.supabase.from("tasks").select("id,title,status,due_date,updated_at").eq("client_id", clientId).is("archived_at", null).order("updated_at", { ascending: false }).limit(5) : Promise.resolve({ data: [] }),
-    activeTab === "brief" ? ctx.supabase.from("client_briefs").select("*").eq("client_id", clientId).maybeSingle() : Promise.resolve({ data: null }),
-    activeTab === "packages" ? ctx.supabase.from("packages").select("id,package_name,description,base_price").eq("status", "active").order("package_name").limit(100) : Promise.resolve({ data: [] }),
+    ["content", "activity"].includes(activeTab) ? ctx.supabase.from("contents").select("id,title,content_type,content_description,platform,pillar_id,workflow_status,created_at,updated_at,assigned_to,created_by").eq("client_id", clientId).is("deleted_at", null).order("updated_at", { ascending: false }).limit(activeTab === "content" ? 50 : 100) : Promise.resolve({ data: [], error: null }),
+    ctx.supabase.from("client_briefs").select("*").eq("client_id", clientId).maybeSingle(),
+    activeTab === "packages" ? ctx.supabase.from("packages").select("id,package_name,description,base_price,status").order("package_name").limit(100) : Promise.resolve({ data: [], error: null }),
+    ctx.supabase.from("client_portfolio_profiles").select("logo_document_id").eq("client_id", clientId).maybeSingle(),
   ]);
-  const { data: assignments } = activeTab === "packages" ? await ctx.supabase.from("client_packages").select("id,package_id,package_name_snapshot,package_price_snapshot,start_date,end_date,status,created_at").eq("client_id", clientId).order("created_at", { ascending: false }).limit(30) : { data: [] };
+  const packageIds = (allPackages ?? []).map(item => item.id);
+  const { data: catalogQuotas, error: packageQuotaCatalogError } = activeTab === "packages" && packageIds.length
+    ? await ctx.supabase.from("package_content_quotas").select("package_id,content_type,quota").in("package_id", packageIds).limit(1000)
+    : { data: [], error: null };
+  const workspacePackages: WorkspacePackage[] = (allPackages ?? []).map(item => ({
+    id: item.id,
+    package_name: stripFixtureMetadata(item.package_name),
+    description: stripFixtureMetadata(item.description),
+    base_price: item.base_price,
+    status: item.status,
+    quotas: (catalogQuotas ?? [])
+      .filter(quota => quota.package_id === item.id)
+      .map(quota => ({
+        content_type: quota.content_type,
+        quota: quota.quota,
+      })),
+  }));
+  const activeCatalogRows = (allPackages ?? []).filter(item => item.status === "active");
+  const serviceCatalog = mapClientServiceCatalog(
+    activeCatalogRows.map(item => ({
+      ...item,
+      package_name: stripFixtureMetadata(item.package_name),
+      description: stripFixtureMetadata(item.description),
+    })),
+    catalogQuotas ?? [],
+  );
+  const { data: assignments, error: assignmentsError } = activeTab === "packages" ? await ctx.supabase.from("client_packages").select("id,package_id,package_name_snapshot,package_description_snapshot,package_price_snapshot,start_date,end_date,status,created_at").eq("client_id", clientId).order("created_at", { ascending: false }).limit(30) : { data: [], error: null };
   const assignmentIds = (assignments ?? []).map(item => item.id);
-  const [{ data: packageQuotas }, { data: quotaUsage }] = activeTab === "packages" && assignmentIds.length ? await Promise.all([
+  const [{ data: packageQuotas, error: packageQuotasError }, { data: quotaUsage, error: quotaUsageError }] = activeTab === "packages" && assignmentIds.length ? await Promise.all([
     ctx.supabase.from("client_package_quotas").select("id,client_package_id,content_type,quota").in("client_package_id", assignmentIds).limit(500),
     ctx.supabase.from("client_package_quota_usage").select("client_package_id,content_type,quota,used").in("client_package_id", assignmentIds).limit(500),
-  ]) : [{ data: [] }, { data: [] }];
+  ]) : [{ data: [], error: null }, { data: [], error: null }];
+  const serviceAssignments = mapClientServiceAssignments(
+    (assignments ?? []).map(item => ({
+      ...item,
+      package_name_snapshot: stripFixtureMetadata(item.package_name_snapshot),
+      package_description_snapshot: stripFixtureMetadata(item.package_description_snapshot),
+    })),
+    packageQuotas ?? [],
+    quotaUsage ?? [],
+    !quotaUsageError,
+  );
   const clientsBrief = brief as Record<string, unknown> | null;
   const pillarInfo = new Map((pillars ?? []).map(p => [p.id, { description: p.description ?? "", objective: p.objective ?? "", target_audience: p.target_audience ?? "", direction: p.content_direction ?? "", example_topics: Array.isArray(p.example_topics) ? p.example_topics as string[] : [] }]));
-  const count = activeTab === "overview" ? await ctx.supabase.from("contents").select("id", { count: "exact", head: true }).eq("client_id", clientId).is("deleted_at", null) : null;
   const contentIds = (contentRows ?? []).map(row => row.id);
-  const { data: schedules } = activeTab === "content" && contentIds.length ? await ctx.supabase.from("content_schedules").select("id,content_id,platform,scheduled_at,published_at,publication_status").in("content_id", contentIds).order("scheduled_at", { ascending: false }).limit(100) : { data: [] };
+  const [statusHistoryResult, clientTasksResult] = activeTab === "activity" ? await Promise.all([
+    contentIds.length ? ctx.supabase.from("content_status_history").select("id,content_id,old_status,new_status,actor_id,created_at").in("content_id", contentIds).order("created_at", { ascending: false }).limit(100) : Promise.resolve({ data: [], error: null }),
+    ctx.supabase.from("tasks").select("id,title,description").eq("client_id", clientId).limit(100),
+  ]) : [{ data: [], error: null }, { data: [], error: null }];
+  const clientTaskIds = (clientTasksResult.data ?? []).map(task => task.id);
+  const [taskHistoryResult, approvalsResult] = activeTab === "activity" ? await Promise.all([
+    clientTaskIds.length ? ctx.supabase.from("task_activity_logs").select("id,task_id,action,actor_id,created_at,old_value,new_value").in("task_id", clientTaskIds).order("created_at", { ascending: false }).limit(100) : Promise.resolve({ data: [], error: null }),
+    contentIds.length ? ctx.supabase.from("content_approvals").select("id,content_id,approval_status,created_by,created_at").in("content_id", contentIds).order("created_at", { ascending: false }).limit(100) : Promise.resolve({ data: [], error: null }),
+  ]) : [{ data: [], error: null }, { data: [], error: null }];
+  const approvalIds = (approvalsResult.data ?? []).map(approval => approval.id);
+  const approvalHistoryResult = activeTab === "activity" && approvalIds.length ? await ctx.supabase.from("content_approval_history").select("id,approval_id,actor_id,old_status,new_status,created_at").in("approval_id", approvalIds).order("created_at", { ascending: false }).limit(100) : { data: [], error: null };
+  const activityAssignmentsResult = activeTab === "activity"
+    ? await ctx.supabase.from("client_packages").select("id,package_name_snapshot,package_description_snapshot,package_price_snapshot,created_by,created_at").eq("client_id", clientId).order("created_at", { ascending: false }).limit(100)
+    : { data: [], error: null };
+  const activityAssignmentIds = (activityAssignmentsResult.data ?? []).map(item => item.id);
+  const [briefVersionsResult, packageAuditResult] = activeTab === "activity" ? await Promise.all([
+    brief ? ctx.supabase.from("client_brief_versions").select("id,version_number,snapshot_data,changed_by,created_at").eq("client_brief_id", brief.id).order("created_at", { ascending: false }).limit(100) : Promise.resolve({ data: [], error: null }),
+    activityAssignmentIds.length ? ctx.supabase.from("workspace_operation_audit_events").select("id,entity_id,actor_id,action,occurred_at").eq("entity_type", "client_packages").in("entity_id", activityAssignmentIds).order("occurred_at", { ascending: false }).limit(100) : Promise.resolve({ data: [], error: null }),
+  ]) : [{ data: [], error: null }, { data: [], error: null }];
+  const clientAuditResult = activeTab === "activity"
+    ? await ctx.supabase.from("workspace_operation_audit_events").select("id,actor_id,action,occurred_at").eq("entity_type", "clients").eq("entity_id", clientId).order("occurred_at", { ascending: false }).limit(100)
+    : { data: [], error: null };
+  const contentApprovalsResult = activeTab === "content" && contentIds.length
+    ? await ctx.supabase.from("content_approvals").select("id,content_id,approval_status,submitted_at").in("content_id", contentIds).order("submitted_at", { ascending: false }).limit(200)
+    : { data: [], error: null };
+  const assignedMemberIds = [...new Set((contentRows ?? []).map(row => row.assigned_to).filter((id): id is string => Boolean(id)))];
+  const assignedMembersResult = activeTab === "content" && assignedMemberIds.length
+    ? await ctx.supabase.from("agency_members").select("id,full_name").in("id", assignedMemberIds).limit(100)
+    : { data: [], error: null };
+  const activityActorIds = [...new Set([
+    ...(statusHistoryResult.data ?? []).map(row => row.actor_id),
+    ...(taskHistoryResult.data ?? []).map(row => row.actor_id),
+    ...(approvalsResult.data ?? []).map(row => row.created_by),
+    ...(approvalHistoryResult.data ?? []).map(row => row.actor_id),
+    ...(activityAssignmentsResult.data ?? []).map(row => row.created_by),
+    ...(packageAuditResult.data ?? []).map(row => row.actor_id),
+    ...(clientAuditResult.data ?? []).map(row => row.actor_id),
+    ...(briefVersionsResult.data ?? []).map(row => row.changed_by),
+  ].filter((id): id is string => Boolean(id)))];
+  const activityMembersResult = activeTab === "activity" && activityActorIds.length
+    ? await ctx.supabase.from("agency_members").select("id,full_name").in("id", activityActorIds).limit(200)
+    : { data: [], error: null };
+  const clientContentNames = new Map((contentRows ?? []).map(row => [row.id, row.title]));
+  const clientTaskNames = new Map((clientTasksResult.data ?? []).map(task => [task.id, task.title]));
+  const fixtureContentIds = new Set((contentRows ?? []).filter(row => isFixtureMetadata(row.content_description)).map(row => row.id));
+  const fixtureTaskIds = new Set((clientTasksResult.data ?? []).filter(task => isFixtureMetadata(task.description)).map(task => task.id));
+  const fixtureAssignmentIds = new Set((activityAssignmentsResult.data ?? []).filter(row => isFixtureMetadata(row.package_name_snapshot) || isFixtureMetadata(row.package_description_snapshot)).map(row => row.id));
+  const fixtureBriefVersionIds = new Set((briefVersionsResult.data ?? []).filter(row => {
+    const snapshot = row.snapshot_data && typeof row.snapshot_data === "object" && !Array.isArray(row.snapshot_data) ? row.snapshot_data as Record<string, unknown> : {};
+    return isFixtureMetadata(typeof snapshot.special_requirements === "string" ? snapshot.special_requirements : null)
+      || isFixtureMetadata(typeof snapshot.additional_information === "string" ? snapshot.additional_information : null);
+  }).map(row => row.id));
+  const approvalContents = new Map((approvalsResult.data ?? []).map(approval => [approval.id, approval.content_id]));
+  const activityAssignmentNames = new Map((activityAssignmentsResult.data ?? []).map(item => [item.id, stripFixtureMetadata(item.package_name_snapshot)]));
+  const activityActors = new Map((activityMembersResult.data ?? []).map(member => [member.id, member.full_name]));
+  const activityActorName = (id: string | null) => id ? activityActors.get(id) ?? "Anggota tidak tersedia" : "Aktor tidak tercatat";
+  const clientActivity = [
+    ...(briefVersionsResult.data ?? []).map(row => ({ id: `brief-${row.id}`, at: row.created_at, label: row.version_number === 1 ? "Brief dibuat" : "Brief diperbarui", detail: `Versi ${row.version_number}`, actor: activityActorName(row.changed_by), href: `/clients/${clientId}?tab=brief`, simulated: fixtureBriefVersionIds.has(row.id) })),
+    ...(activityAssignmentsResult.data ?? []).map(row => ({ id: `package-created-${row.id}`, at: row.created_at, label: "Layanan ditambahkan", detail: `${stripFixtureMetadata(row.package_name_snapshot)} · ${formatIdr(Number(row.package_price_snapshot))}`, actor: activityActorName(row.created_by), href: `/clients/${clientId}?tab=packages`, simulated: fixtureAssignmentIds.has(row.id) })),
+    ...(packageAuditResult.data ?? []).map(row => ({ id: `package-audit-${row.id}`, at: row.occurred_at, label: row.action === "cancelled" ? "Layanan dibatalkan" : row.action === "reactivated" ? "Layanan diaktifkan kembali" : "Status layanan diperbarui", detail: activityAssignmentNames.get(row.entity_id) ?? "Paket client", actor: activityActorName(row.actor_id), href: `/clients/${clientId}?tab=packages`, simulated: fixtureAssignmentIds.has(row.entity_id) })),
+    ...(clientAuditResult.data ?? []).map(row => ({ id: `client-audit-${row.id}`, at: row.occurred_at, label: row.action === "archived" ? "Client diarsipkan" : row.action === "restored" ? "Status client dipulihkan" : "Status client diperbarui", detail: clientBrandName, actor: activityActorName(row.actor_id), href: `/clients/${clientId}`, simulated: false })),
+    ...(statusHistoryResult.data ?? []).map(row => ({ id: `content-status-${row.id}`, at: row.created_at, label: row.old_status ? "Status konten diperbarui" : "Konten dibuat", detail: `${clientContentNames.get(row.content_id) ?? "Konten"}${row.old_status ? ` · ${detailStatusLabel(row.old_status)} → ${detailStatusLabel(row.new_status)}` : ""}`, actor: activityActorName(row.actor_id), href: `/content/${row.content_id}`, simulated: fixtureContentIds.has(row.content_id) })),
+    ...(approvalsResult.data ?? []).map(row => ({ id: `approval-created-${row.id}`, at: row.created_at, label: "Review diajukan", detail: clientContentNames.get(row.content_id) ?? "Konten", actor: activityActorName(row.created_by), href: `/content/${row.content_id}`, simulated: fixtureContentIds.has(row.content_id) })),
+    ...(taskHistoryResult.data ?? []).map(row => ({ id: `task-${row.id}`, at: row.created_at, label: taskActivityLabel(row.action), detail: taskActivityDetail(row.action, clientTaskNames.get(row.task_id) ?? "Task", row.old_value, row.new_value), actor: activityActorName(row.actor_id), href: `/tasks?client_id=${clientId}`, simulated: fixtureTaskIds.has(row.task_id) })),
+    ...(approvalHistoryResult.data ?? []).map(row => { const contentId = approvalContents.get(row.approval_id); return { id: `approval-${row.id}`, at: row.created_at, label: "Keputusan review diperbarui", detail: `${clientContentNames.get(contentId ?? "") ?? "Konten"} · ${detailStatusLabel(row.old_status)} → ${detailStatusLabel(row.new_status)}`, actor: activityActorName(row.actor_id), href: contentId ? `/content/${contentId}` : `/clients/${clientId}?tab=content`, simulated: contentId ? fixtureContentIds.has(contentId) : false }; }),
+  ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 100);
+  const { data: schedules } = activeTab === "overview" && contentIds.length ? await ctx.supabase.from("content_schedules").select("id,content_id,platform,scheduled_at,published_at,publication_status").in("content_id", contentIds).eq("publication_status", "scheduled").gte("scheduled_at", new Date().toISOString()).order("scheduled_at").limit(5) : activeTab === "content" && contentIds.length ? await ctx.supabase.from("content_schedules").select("id,content_id,platform,scheduled_at,published_at,publication_status").in("content_id", contentIds).order("scheduled_at", { ascending: false }).limit(100) : { data: [] };
   const scheduleByContent = new Map<string, NonNullable<typeof schedules>[number]>();
   for (const schedule of schedules ?? []) if (!scheduleByContent.has(schedule.content_id)) scheduleByContent.set(schedule.content_id, schedule);
   const { data: clientsPillars } = activeTab === "content" && contentRows?.length ? await ctx.supabase.from("content_pillars").select("id,pillar_name").in("id", contentRows.map(row => row.pillar_id).filter((v): v is string => Boolean(v))) : { data: [] };
   const pillarNames = new Map((clientsPillars ?? []).map(p => [p.id, p.pillar_name]));
-  const quotasByAssignment = new Map<string, NonNullable<typeof packageQuotas>[number][]>();
-  for (const q of packageQuotas ?? []) quotasByAssignment.set(q.client_package_id, [...(quotasByAssignment.get(q.client_package_id) ?? []), q]);
+  const approvalByContent = new Map<string, NonNullable<typeof contentApprovalsResult.data>[number]>();
+  for (const approval of contentApprovalsResult.data ?? []) if (!approvalByContent.has(approval.content_id)) approvalByContent.set(approval.content_id, approval);
+  const assignedMembers = new Map((assignedMembersResult.data ?? []).map(member => [member.id, member.full_name]));
+  const contentSearch = one(query, "q").trim().slice(0, 120).toLocaleLowerCase("id-ID");
+  const contentStatusFilter = one(query, "status");
+  const visibleContentRows = (contentRows ?? []).filter(row =>
+    (!contentSearch || [row.title, row.content_type, row.platform ?? "", row.pillar_id ? pillarNames.get(row.pillar_id) ?? "" : ""].some(value => value.toLocaleLowerCase("id-ID").includes(contentSearch)))
+    && (!contentStatusFilter || row.workflow_status === contentStatusFilter));
+  const contentStatuses = [...new Set((contentRows ?? []).map(row => row.workflow_status))].sort();
   const usageByAssignment = new Map<string, NonNullable<typeof quotaUsage>[number][]>();
   for (const q of quotaUsage ?? []) usageByAssignment.set(q.client_package_id, [...(usageByAssignment.get(q.client_package_id) ?? []), q]);
+  const clientDescription = stripFixtureMetadata(brief?.brand_description);
+  const initialClientBrandStrategy = getInitialClientBrandStrategyData(
+    (clientsBrief ?? {}) as ClientBrandStrategyRecord,
+  );
 
-  return <WorkspaceShell title={client.brand_name} section={`Workspace / Clients / ${client.brand_name}`} memberName={ctx.member.full_name} memberEmail={ctx.member.email}>
-    <div className="workspace-page">
-      <header className="client-detail-header"><div className="client-avatar" aria-hidden="true">{client.brand_name.slice(0, 1).toUpperCase()}</div><div className="client-detail-copy"><p>{client.client_name || client.brand_name}{client.industry ? ` · ${client.industry}` : ""}</p><h2>{client.brand_name}</h2><span className={`workspace-status-badge workspace-status-${client.status}`}>{client.status}</span></div><div className="client-detail-actions"><Link className="ui-button" href={`/clients/${clientId}/edit`}>Edit client</Link><Link className="ui-button" href={`/content?client_id=${clientId}`}>Plan content</Link></div></header>
+  return <WorkspaceShell title={clientBrandName} description={client.industry || undefined} section={`Ruang kerja / Client / ${clientBrandName}`} memberName={ctx.member.full_name} memberEmail={ctx.member.email}>
+    <div className="workspace-page client-workspace">
+      <header className="client-workspace-identity">
+        <div className="client-workspace-brand"><BrandMark name={clientBrandName} documentId={portfolioProfile?.logo_document_id} compact className="client-workspace-avatar" /><div><div className="client-workspace-name"><h2>{clientBrandName}</h2><span className={`workspace-status-badge workspace-status-${client.status}`}>{detailStatusLabel(client.status)}</span></div><p>{clientDisplayName}{client.industry ? ` · ${client.industry}` : ""}</p>{clientDescription && <p className="client-workspace-description">{clientDescription}</p>}<Link className="client-workspace-portfolio" href={`/clients/${clientId}/portfolio`}>Lihat portofolio client</Link></div></div>
+        <div className="client-workspace-actions"><Link className="ui-button ui-button-primary" href={`/content?client_id=${clientId}`}>Buat konten</Link><Link className="ui-button" href={`/clients/${clientId}/edit`}>Ubah data client</Link><details className="client-workspace-more"><summary className="ui-button">Lainnya</summary><div><Link href={`/clients/${clientId}?tab=packages`}>Atur layanan</Link><Link href={`/tasks?client_id=${clientId}`}>Task client</Link><Link href={`/clients/${clientId}?tab=activity`}>Lihat aktivitas</Link></div></details></div>
+      </header>
       <Feedback saved={one(query, "saved")} error={one(query, "error")} />
       <nav className="workspace-tabs" aria-label="Client detail sections">{tabs.map(([key, label]) => <Link key={key} href={`/clients/${clientId}?tab=${key}`} aria-current={activeTab === key ? "page" : undefined}>{label}</Link>)}</nav>
 
-      {activeTab === "overview" && <div className="client-overview-layout"><section className="workspace-panel"><h2>Client profile</h2><dl className="client-info-grid"><div><dt>Client name</dt><dd>{client.client_name || "—"}</dd></div><div><dt>Brand name</dt><dd>{client.brand_name}</dd></div><div><dt>Contact person</dt><dd>{client.contact_person || "—"}</dd></div><div><dt>Email</dt><dd>{client.email || "—"}</dd></div><div><dt>Phone</dt><dd>{client.phone || "—"}</dd></div><div><dt>Address</dt><dd>{client.address || "—"}</dd></div><div><dt>Industry</dt><dd>{client.industry || "—"}</dd></div><div><dt>Status</dt><dd>{client.status}</dd></div></dl></section>
-        <section className="workspace-panel"><h2>Service and content</h2>{activePackage ? <dl className="client-info-grid"><div><dt>Active package</dt><dd>{activePackage.package_name_snapshot}</dd></div><div><dt>Period</dt><dd>{date(activePackage.start_date)} - {activePackage.end_date ? date(activePackage.end_date) : "Berjalan"}</dd></div><div><dt>Total master content</dt><dd>{number(count?.count ?? 0)}</dd></div></dl> : <p>Belum ada paket layanan aktif. <Link href={`/clients/${clientId}?tab=packages`}>Atur paket</Link></p>}</section>
-        <section className="workspace-panel"><h2>Recent content</h2>{contentRows?.length ? <ul className="workspace-compact-list">{contentRows.map(row => <li key={row.id}><Link href={`/content/${row.id}`}>{row.title}</Link><span>{row.content_type} · {row.workflow_status}</span></li>)}</ul> : <EmptyState title="Belum ada konten">Konten untuk client ini akan muncul setelah dibuat di Content Planner.</EmptyState>}</section>
-        <section className="workspace-panel"><h2>Recent tasks</h2>{tasks?.length ? <ul className="workspace-compact-list">{tasks.map(task => <li key={task.id}><Link href={`/tasks?client_id=${clientId}`}>{task.title}</Link><span>{task.status}{task.due_date ? ` · ${date(task.due_date)}` : ""}</span></li>)}</ul> : <p>Belum ada task aktif untuk client ini.</p>}</section>
+      {activeTab === "overview" && <ClientWorkspaceOverview supabase={ctx.supabase} client={client} activePackage={activePackage} packageError={!!activePackageError} />}
+
+      {activeTab === "brief" && <div className="workspace-page client-brief-panel">
+        <section className="workspace-panel">
+          <div className="workspace-panel-header"><div><h2>Brief client</h2><p>{brief ? `Terakhir diperbarui ${date(brief.updated_at)}` : "Brief belum dibuat."}{brief ? ` · Versi ${brief.current_version}` : ""}</p></div></div>
+          <ClientBrandStrategy
+            key={clientId}
+            clientId={clientId}
+            clientName={clientBrandName}
+            initialData={initialClientBrandStrategy}
+            onSave={saveClientBrandStrategy.bind(null, clientId)}
+          />
+        </section>
+        <section className="workspace-panel client-brief-panel">
+          <div className="workspace-panel-header"><div><h2>Informasi bisnis tambahan</h2><p>Catat konteks operasional dan kanal pemasaran di luar strategi brand.</p></div></div>
+          <form action={saveClientBrief.bind(null, clientId)} className="workspace-form client-brief-form">
+            <fieldset><legend>Identitas bisnis</legend><Field name="business_background" label="Latar belakang bisnis" rows={4} value={asString(clientsBrief?.business_background)} /><Field name="brand_description" label="Deskripsi brand" rows={4} value={asString(clientsBrief?.brand_description)} /><div className="client-brief-industry"><span>Konteks industri</span><strong>{client.industry || "Belum dicatat"}</strong></div></fieldset>
+            <fieldset><legend>Tujuan bisnis dan pemasaran</legend><Field name="business_objectives" label="Tujuan bisnis" rows={3} value={asString(clientsBrief?.business_objectives)} /><Field name="marketing_objectives" label="Tujuan pemasaran" rows={3} value={asString(clientsBrief?.marketing_objectives, clientsBrief?.objectives)} /></fieldset>
+            <fieldset className="client-brief-references"><legend>Kanal dan informasi tambahan</legend><Field name="existing_social_media" label="Media sosial aktif (satu URL per baris)" value={asString(clientsBrief?.existing_social_media)} /><Field name="website_links" label="Tautan website (satu per baris)" value={asString(clientsBrief?.website_links)} /><Field name="marketing_notes" label="Catatan pemasaran" value={asString(clientsBrief?.marketing_notes)} /><Field name="special_requirements" label="Kebutuhan khusus" value={asString(clientsBrief?.special_requirements)} /></fieldset>
+            <div className="form-actions"><WorkspaceSubmitButton variant="primary" pendingLabel="Menyimpan brief…">Simpan informasi tambahan</WorkspaceSubmitButton></div>
+          </form>
+        </section>
+        {brief && <details className="brief-history"><summary>Riwayat versi brief</summary><BriefHistory supabase={ctx.supabase} briefId={brief.id} /></details>}
       </div>}
 
-      {activeTab === "brief" && <section className="workspace-panel"><div className="workspace-panel-header"><div><h2>Client brief</h2><p>{brief ? `Terakhir diperbarui ${date(brief.updated_at)}` : "Brief strategis belum dibuat."}{brief ? ` · Versi ${brief.current_version}` : ""}</p></div></div><form action={saveClientBrief.bind(null, clientId)} className="workspace-form client-brief-form">
-        <fieldset><legend>Brand background</legend><Field name="business_background" label="Business background" value={asString(clientsBrief?.business_background)} /><Field name="brand_description" label="Brand description" value={asString(clientsBrief?.brand_description)} /><Field name="business_objectives" label="Business objectives" value={asString(clientsBrief?.business_objectives)} /><Field name="marketing_objectives" label="Marketing objectives" value={asString(clientsBrief?.marketing_objectives, clientsBrief?.objectives)} /></fieldset>
-        <fieldset><legend>Target market</legend><Field name="target_audience" label="Target audience" value={asString(clientsBrief?.target_audience)} /><Field name="customer_persona" label="Customer persona" value={asString(clientsBrief?.customer_persona)} /><Field name="customer_needs" label="Customer needs" value={asString(clientsBrief?.customer_needs)} /></fieldset>
-        <fieldset><legend>Brand identity</legend><Field name="brand_positioning" label="Brand positioning" value={asString(clientsBrief?.brand_positioning)} /><Field name="market_position" label="Market position" value={asString(clientsBrief?.market_position)} /><Field name="brand_personality" label="Brand personality" value={asString(clientsBrief?.brand_personality)} /><Field name="brand_voice" label="Brand voice" value={asString(clientsBrief?.brand_voice)} /><Field name="communication_style" label="Communication style" value={asString(clientsBrief?.communication_style)} /><Field name="differentiation" label="Differentiation" value={asString(clientsBrief?.differentiation)} /></fieldset>
-        <fieldset><legend>Competitive landscape and references</legend><Field name="competitors" label="Competitors (one per line)" value={asString(Array.isArray(clientsBrief?.competitors) ? clientsBrief.competitors.join("\n") : "")} /><Field name="visual_references" label="Visual references (one URL per line)" value={asString(clientsBrief?.visual_references, clientsBrief?.visual_direction)} /><Field name="existing_social_media" label="Existing social media (one URL per line)" value={asString(clientsBrief?.existing_social_media, Array.isArray(clientsBrief?.references_data) ? clientsBrief.references_data.join("\n") : "")} /><Field name="website_links" label="Website links (one per line)" value={asString(clientsBrief?.website_links)} /></fieldset>
-        <fieldset><legend>Additional notes</legend><Field name="marketing_notes" label="Marketing notes" value={asString(clientsBrief?.marketing_notes)} /><Field name="special_requirements" label="Special requirements" value={asString(clientsBrief?.special_requirements)} /><Field name="additional_notes" label="Additional notes" value={asString(clientsBrief?.additional_notes, clientsBrief?.additional_information)} /></fieldset>
-        <div className="form-actions"><Button type="submit" variant="primary">Save brief</Button></div>
-      </form>{brief && <details className="brief-history"><summary>Brief version history</summary><BriefHistory supabase={ctx.supabase} briefId={brief.id} /></details>}</section>}
+      {activeTab === "packages" && <div className="workspace-page client-package-page">
+        <section className="client-service-switcher" aria-label="Paket dan layanan">
+          <header className="client-service-switcher-heading">
+            <h2>Paket &amp; Layanan</h2>
+            <p>Kelola daftar paket dan pantau penggunaan layanan client.</p>
+          </header>
+          <nav className="client-service-switcher-options" aria-label="Bagian paket dan layanan">
+            <Link
+              href={`/clients/${clientId}?tab=packages&view=catalog`}
+              className={`client-service-switcher-link${serviceView === "catalog" ? " is-active" : ""}`}
+              aria-current={serviceView === "catalog" ? "page" : undefined}
+            >
+              Daftar Paket
+            </Link>
+            <Link
+              href={`/clients/${clientId}?tab=packages&view=client`}
+              className={`client-service-switcher-link${serviceView === "client" ? " is-active" : ""}`}
+              aria-current={serviceView === "client" ? "page" : undefined}
+            >
+              Monitoring
+            </Link>
+          </nav>
+        </section>
 
-      {activeTab === "packages" && <div className="workspace-page"><section className="workspace-panel"><h2>Assign package</h2>{activePackage ? <p>Paket aktif: <strong>{activePackage.package_name_snapshot}</strong>. Arsipkan assignment ini sebelum menambah paket lainnya.</p> : (allPackages?.length ? <form action={assignClientPackage.bind(null, clientId)} className="workspace-form"><label>Package<Select name="package_id" required defaultValue=""><option value="" disabled>Pilih paket</option>{allPackages.map(pkg => <option key={pkg.id} value={pkg.id}>{pkg.package_name} · {currency(pkg.base_price)}</option>)}</Select></label><label>Start date<Input type="date" name="start_date" required /></label><label>End date (optional)<Input type="date" name="end_date" /></label><label>Price snapshot<Input type="number" name="price" min="0" step="1" required /></label><div className="form-actions"><Button type="submit" variant="primary">Assign package</Button></div></form> : <p>Belum ada package aktif di katalog.</p>)}</section>
-        <section className="workspace-panel"><h2>Package history</h2>{assignments?.length ? <div className="package-assignment-list">{assignments.map(item => <article className="package-assignment" key={item.id}><div className="workspace-panel-header"><div><h3>{item.package_name_snapshot}</h3><p>{item.status} · {currency(item.package_price_snapshot)} · {date(item.start_date)} - {item.end_date ? date(item.end_date) : "Berjalan"}</p></div>{item.status === "active" && <form action={archiveClientPackage.bind(null, clientId, item.id)}><Button type="submit">Archive assignment</Button></form>}</div>{item.status === "active" && <form action={updateClientPackage.bind(null, clientId, item.id)} className="package-edit-form"><label>Start date<Input type="date" name="start_date" required defaultValue={item.start_date} /></label><label>End date<Input type="date" name="end_date" defaultValue={item.end_date ?? ""} /></label><label>Price snapshot<Input type="number" name="price" min="0" step="1" defaultValue={item.package_price_snapshot} /></label>{(quotasByAssignment.get(item.id) ?? []).map(q => <div className="package-quota-edit" key={q.id}><label>Content type<Input name="content_type" defaultValue={q.content_type} /></label><label>Quota<Input type="number" name="quota" min="0" step="1" defaultValue={q.quota} /></label></div>)}<div className="package-quota-edit"><label>Add content type<Input name="content_type" placeholder="e.g. Story" /></label><label>Quota<Input type="number" name="quota" min="0" step="1" defaultValue="0" /></label></div><div className="form-actions"><Button type="submit">Save assignment</Button></div></form>}{(usageByAssignment.get(item.id) ?? []).length > 0 && <ul className="quota-usage-list">{usageByAssignment.get(item.id)?.map(row => <li key={row.content_type}><span>{row.content_type}</span><strong>{number(Number(row.used))} / {row.quota}</strong></li>)}</ul>}</article>)}</div> : <EmptyState title="Belum ada package assignment">Assign package untuk mencatat periode dan kuota layanan client.</EmptyState>}</section>
+        {serviceView === "catalog" ? (
+          <section className="client-service-view client-service-catalog-view">
+            {packageCatalogError ? <p role="alert">Katalog paket tidak dapat dimuat. Coba muat ulang halaman.</p> : null}
+            {packageQuotaCatalogError ? <p role="alert">Kuota katalog tidak dapat dimuat. Pengelolaan katalog tidak tersedia.</p> : null}
+            {!packageCatalogError && !packageQuotaCatalogError && <PackageManagement
+              packages={workspacePackages}
+              returnTo={`/clients/${clientId}?tab=packages&view=catalog`}
+            />}
+          </section>
+        ) : (
+          <section className="client-service-view client-service-assignment-view">
+            {activePackageError ? <p role="alert">Status paket client tidak dapat dimuat. Coba muat ulang halaman.</p> : null}
+            {packageCatalogError ? <p role="alert">Katalog paket tidak dapat dimuat. Penambahan layanan tidak tersedia.</p> : null}
+            {packageQuotaCatalogError ? <p role="alert">Kuota katalog tidak dapat dimuat. Penambahan layanan tidak tersedia.</p> : null}
+            {assignmentsError ? <p role="alert">Riwayat paket tidak dapat dimuat. Coba muat ulang halaman.</p> : null}
+            {packageQuotasError ? <p role="alert">Kuota paket tidak dapat dimuat. Coba muat ulang halaman.</p> : null}
+            {!activePackageError && !assignmentsError && !packageQuotasError && <ClientServices
+              clientId={clientId}
+              clientName={clientDisplayName}
+              packages={packageCatalogError || packageQuotaCatalogError ? [] : serviceCatalog}
+              assignments={serviceAssignments}
+              usageError={!!quotaUsageError}
+              catalogError={!!(packageCatalogError || packageQuotaCatalogError)}
+              onAssignPackage={assignClientPackageFromServices.bind(null, clientId)}
+              onUpdatePackage={updateClientPackageStatusFromServices.bind(null, clientId)}
+            />}
+          </section>
+        )}
       </div>}
 
-      {activeTab === "strategy" && <div className="workspace-page"><details className="workspace-panel" open><summary className="workspace-summary">Add content pillar</summary><div className="workspace-form-wrap"><PillarForm action={saveClientPillar.bind(null, clientId, null)} /></div></details><section className="workspace-panel"><h2>Content pillars</h2>{pillars?.length ? <div className="pillar-list">{pillars.map(pillar => <article className="pillar-item" key={pillar.id}><form action={saveClientPillar.bind(null, clientId, pillar.id)} className="workspace-form"><label>Pillar name<Input name="pillar_name" required maxLength={120} defaultValue={pillar.pillar_name} /></label><label>Description<Textarea name="description" defaultValue={pillarInfo.get(pillar.id)?.description ?? ""} rows={3} /></label><label>Objective<Textarea name="objective" defaultValue={pillarInfo.get(pillar.id)?.objective ?? ""} rows={2} /></label><label>Target audience<Textarea name="target_audience" defaultValue={pillarInfo.get(pillar.id)?.target_audience ?? ""} rows={2} /></label><label>Content direction<Textarea name="direction" defaultValue={pillarInfo.get(pillar.id)?.direction ?? ""} rows={2} /></label><label>Example topics (one per line)<Textarea name="example_topics" defaultValue={(pillarInfo.get(pillar.id)?.example_topics ?? []).join("\n")} rows={3} /></label><div className="form-actions"><Button type="submit">Save pillar</Button></div></form><form action={archiveClientPillar.bind(null, clientId, pillar.id)}><Button type="submit">Archive pillar</Button></form></article>)}</div> : <EmptyState title="Belum ada content pillar">Pillar yang dibuat untuk client ini akan tersedia di Content Planner.</EmptyState>}</section></div>}
+      {activeTab === "strategy" && (
+        <div className="workspace-page">
+          <details className="workspace-panel client-pillar-create" open>
+            <summary className="workspace-summary client-pillar-create-summary">
+              <span>
+                <strong>Buat pilar konten</strong>
+                <small>Tentukan tema utama untuk mengarahkan ide konten client ini.</small>
+              </span>
+            </summary>
+            <div className="workspace-form-wrap client-pillar-create-body">
+              <PillarForm action={saveClientPillar.bind(null, clientId, null)} />
+            </div>
+          </details>
+          <section className="workspace-panel">
+            <header className="workspace-panel-header">
+              <div>
+                <h2>Pilar konten</h2>
+                <p>Setiap pilar memiliki tujuan, audiens, dan arah konten tersendiri.</p>
+              </div>
+            </header>
+            {pillars?.length ? (
+              <div className="pillar-list">
+                {pillars.map(pillar => (
+                  <article className="pillar-item client-pillar-item" key={pillar.id}>
+                    <div className="client-pillar-heading">
+                      <h3>{stripFixtureMetadata(pillar.pillar_name)}</h3>
+                      <span className={`workspace-status-badge workspace-status-${pillar.status}`}>{detailStatusLabel(pillar.status)}</span>
+                    </div>
+                    <form action={saveClientPillar.bind(null, clientId, pillar.id)} className="workspace-form client-pillar-form">
+                      <label>Nama pilar<Input name="pillar_name" required maxLength={120} defaultValue={stripFixtureMetadata(pillar.pillar_name)} /></label>
+                      <label>Deskripsi<Textarea name="description" defaultValue={stripFixtureMetadata(pillarInfo.get(pillar.id)?.description)} rows={3} /></label>
+                      <label>Tujuan<Textarea name="objective" defaultValue={pillarInfo.get(pillar.id)?.objective ?? ""} rows={2} /></label>
+                      <label>Target audiens<Textarea name="target_audience" defaultValue={pillarInfo.get(pillar.id)?.target_audience ?? ""} rows={2} /></label>
+                      <label>Arah konten<Textarea name="direction" defaultValue={pillarInfo.get(pillar.id)?.direction ?? ""} rows={2} /></label>
+                      <label>Contoh topik (satu per baris)<Textarea name="example_topics" defaultValue={(pillarInfo.get(pillar.id)?.example_topics ?? []).join("\n")} rows={3} /></label>
+                      <div className="form-actions client-pillar-actions">
+                        <WorkspaceSubmitButton variant="primary" pendingLabel="Memproses pilar…">{pillar.status === "archived" ? "Pulihkan pilar" : "Simpan pilar"}</WorkspaceSubmitButton>
+                        {pillar.status === "active" && <WorkspaceSubmitButton variant="quiet" formAction={archiveClientPillar.bind(null, clientId, pillar.id)} className="ui-button-danger client-pillar-archive" pendingLabel="Mengarsipkan pilar…">Arsipkan pilar</WorkspaceSubmitButton>}
+                      </div>
+                    </form>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <EmptyState title="Belum ada pilar konten">Tambahkan pilar untuk memberi arah yang konsisten pada perencanaan konten client ini.</EmptyState>
+            )}
+          </section>
+        </div>
+      )}
 
-      {activeTab === "content" && <section className="workspace-panel"><div className="workspace-panel-header"><div><h2>Client content</h2><p>{number(contentRows?.length ?? 0)} item terbaru</p></div><Link className="ui-button ui-button-primary" href={`/content?client_id=${clientId}`}>Open Content Planner</Link></div>{contentRows?.length ? <Table label="Client content"><thead><tr><th>Content title</th><th>Type</th><th>Platform</th><th>Pillar</th><th>Publication date</th><th>Status</th></tr></thead><tbody>{contentRows.map(row => { const schedule = scheduleByContent.get(row.id); return <tr key={row.id}><td><Link className="workspace-primary-link" href={`/content/${row.id}`}>{row.title}</Link></td><td>{row.content_type}</td><td>{schedule?.platform ?? row.platform ?? "—"}</td><td>{row.pillar_id ? pillarNames.get(row.pillar_id) ?? "—" : "—"}</td><td>{schedule?.scheduled_at ? new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeZone: "Asia/Jakarta" }).format(new Date(schedule.scheduled_at)) : "Belum dijadwalkan"}</td><td>{row.workflow_status.replaceAll("_", " ")}</td></tr>; })}</tbody></Table> : <EmptyState title="Belum ada konten">Tambahkan konten melalui Content Planner.</EmptyState>}</section>}
+      {activeTab === "content" && <section className="workspace-panel client-content-panel"><div className="workspace-panel-header"><div><h2>Konten client</h2><p>{number(contentRows?.length ?? 0)} konten terbaru</p></div><div className="client-content-actions"><Link className="ui-button ui-button-primary" href={`/content?client_id=${clientId}`}>Buat konten</Link><Link href={`/content?client_id=${clientId}`}>Buka daftar konten</Link></div></div>{contentLoadError && <p role="alert">Konten client tidak dapat dimuat. Coba muat ulang halaman.</p>}{contentApprovalsResult.error && <p role="status">Status persetujuan sebagian konten belum tersedia.</p>}{assignedMembersResult.error && <p role="status">Informasi PIC sebagian konten belum tersedia.</p>}{contentRows?.length ? <><form method="get" action={`/clients/${clientId}`} className="client-content-filters"><input type="hidden" name="tab" value="content" /><label>Cari konten<Input type="search" name="q" maxLength={120} defaultValue={one(query, "q")} placeholder="Judul, jenis, platform, atau pilar" /></label><label>Status<Select name="status" defaultValue={contentStatusFilter}><option value="">Semua status</option>{contentStatuses.map(status => <option value={status} key={status}>{detailStatusLabel(status)}</option>)}</Select></label><Button type="submit">Terapkan</Button>{(contentSearch || contentStatusFilter) && <Link href={`/clients/${clientId}?tab=content`}>Hapus filter</Link>}</form>{visibleContentRows.length ? <div className="client-content-table-wrap"><Table label="Konten client"><thead><tr><th>Judul</th><th>Jenis</th><th>Platform</th><th>Pilar</th><th>Tanggal publikasi</th><th>PIC</th><th>Persetujuan</th><th>Status produksi</th></tr></thead><tbody>{visibleContentRows.map(row => { const schedule = scheduleByContent.get(row.id), approval = approvalByContent.get(row.id); return <tr key={row.id}><td><Link className="workspace-primary-link" href={`/content/${row.id}`}>{row.title}</Link></td><td>{row.content_type}</td><td>{schedule?.platform ?? row.platform ?? "-"}</td><td>{row.pillar_id ? pillarNames.get(row.pillar_id) ?? "-" : "-"}</td><td>{schedule?.scheduled_at ? new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeZone: "Asia/Jakarta" }).format(new Date(schedule.scheduled_at)) : "Belum dijadwalkan"}</td><td>{row.assigned_to ? assignedMembers.get(row.assigned_to) ?? "Anggota tidak tersedia" : "Belum ditentukan"}</td><td>{approval ? detailStatusLabel(approval.approval_status) : "Belum diajukan"}</td><td><span className="workspace-status-badge">{detailStatusLabel(row.workflow_status)}</span></td></tr>; })}</tbody></Table></div> : <EmptyState title={contentSearch || contentStatusFilter ? "Tidak ada konten yang cocok" : "Belum ada konten"} action={contentSearch || contentStatusFilter ? <Link className="ui-button" href={`/clients/${clientId}?tab=content`}>Hapus filter</Link> : <Link className="ui-button ui-button-primary" href={`/content?client_id=${clientId}`}>Buat konten pertama</Link>}>{contentSearch || contentStatusFilter ? "Ubah pencarian atau filter status untuk melihat hasil lain." : "Buat konten pertama untuk client ini."}</EmptyState>}</> : !contentLoadError && <EmptyState title="Belum ada konten" action={<Link className="ui-button ui-button-primary" href={`/content?client_id=${clientId}`}>Buat konten pertama</Link>}>Buat konten pertama untuk client ini.</EmptyState>}</section>}
+      {activeTab === "activity" && <section className="workspace-panel client-activity-panel"><div className="workspace-panel-header"><div><h2>Aktivitas client</h2><p>Riwayat perubahan brief, layanan, konten, review, dan task yang tercatat. Data fixture diberi penanda simulasi.</p></div></div>{statusHistoryResult.error || clientTasksResult.error || taskHistoryResult.error || approvalsResult.error || approvalHistoryResult.error || activityAssignmentsResult.error || briefVersionsResult.error || packageAuditResult.error || clientAuditResult.error || activityMembersResult.error ? <p role="alert" className="workspace-inline-error">Sebagian aktivitas gagal dimuat. Data yang berhasil tersedia tetap ditampilkan.</p> : null}{clientActivity.length ? <ol className="client-activity-list">{clientActivity.map(item => <li key={item.id}><span className="client-activity-mark" aria-hidden="true" /><div><Link href={item.href}>{item.label}</Link>{item.simulated && <span className="client-activity-fixture">Simulasi</span>}<p>{item.detail}</p><small>Aktor: {item.actor}</small></div><time dateTime={item.at}>{new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" }).format(new Date(item.at))}</time></li>)}</ol> : !(statusHistoryResult.error || clientTasksResult.error || taskHistoryResult.error || approvalsResult.error || approvalHistoryResult.error || activityAssignmentsResult.error || briefVersionsResult.error || packageAuditResult.error || clientAuditResult.error || activityMembersResult.error) && <EmptyState title="Belum ada aktivitas">Perubahan dari brief, layanan, konten, review, dan task akan tampil saat tersedia di sistem.</EmptyState>}</section>}
     </div>
   </WorkspaceShell>;
 }
 
-function Field({ name, label, value }: { name: string; label: string; value: string }) { return <label>{label}<Textarea name={name} rows={3} defaultValue={value} /></label>; }
-function PillarForm({ action }: { action: (form: FormData) => Promise<void> }) { return <form action={action} className="workspace-form"><label>Pillar name<Input name="pillar_name" required maxLength={120} /></label><label>Description<Textarea name="description" rows={3} /></label><label>Objective<Textarea name="objective" rows={2} /></label><label>Target audience<Textarea name="target_audience" rows={2} /></label><label>Content direction<Textarea name="direction" rows={2} /></label><label>Example topics<Textarea name="example_topics" rows={3} placeholder="Satu topik per baris" /></label><div className="form-actions"><Button type="submit" variant="primary">Add pillar</Button></div></form>; }
-function EmptyState({ title, children }: { title: string; children: React.ReactNode }) { return <div className="workspace-empty"><h3>{title}</h3><p>{children}</p></div>; }
+function Field({ name, label, value, rows = 3 }: { name: string; label: string; value: string; rows?: number }) { return <label>{label}<Textarea name={name} rows={rows} defaultValue={stripFixtureMetadata(value)} /></label>; }
+function PillarForm({ action }: { action: (form: FormData) => Promise<void> }) {
+  return (
+    <form action={action} className="workspace-form client-pillar-create-form">
+      <p className="client-pillar-form-note">Mulai dari tema utama; detail lain bisa ditambahkan atau disesuaikan nanti.</p>
+      <fieldset className="client-pillar-form-section">
+        <legend>Gambaran pilar</legend>
+        <div className="client-pillar-form-grid">
+          <label className="client-pillar-field-wide">
+            <span>Nama pilar <span className="client-pillar-required">Wajib</span></span>
+            <Input name="pillar_name" required maxLength={120} placeholder="Contoh: Tips memilih bahan berkualitas" />
+          </label>
+          <label className="client-pillar-field-wide">
+            Deskripsi
+            <Textarea name="description" rows={2} placeholder="Jelaskan tema dan batasan topik dalam pilar ini." />
+          </label>
+        </div>
+      </fieldset>
+      <fieldset className="client-pillar-form-section">
+        <legend>Arah konten</legend>
+        <div className="client-pillar-form-grid">
+          <label>
+            Tujuan
+            <Textarea name="objective" rows={2} placeholder="Apa yang ingin dicapai lewat konten ini?" />
+          </label>
+          <label>
+            Target audiens
+            <Textarea name="target_audience" rows={2} placeholder="Siapa yang ingin dijangkau?" />
+          </label>
+          <label>
+            Arah konten
+            <Textarea name="direction" rows={2} placeholder="Sudut pandang atau pendekatan yang cocok." />
+          </label>
+          <label>
+            Contoh topik
+            <Textarea name="example_topics" rows={3} placeholder={"Tulis satu ide per baris.\nContoh: Cara menyimpan produk dengan benar"} />
+          </label>
+        </div>
+      </fieldset>
+      <div className="form-actions client-pillar-create-actions">
+        <small>Nama pilar wajib diisi.</small>
+        <WorkspaceSubmitButton variant="primary" pendingLabel="Menyimpan pilar…">Tambah pilar</WorkspaceSubmitButton>
+      </div>
+    </form>
+  );
+}
+function EmptyState({ title, children, action }: { title: string; children: React.ReactNode; action?: React.ReactNode }) { return <div className="workspace-empty"><h3>{title}</h3><p>{children}</p>{action && <div className="client-empty-action">{action}</div>}</div>; }
 function number(value: number) { return new Intl.NumberFormat("id-ID").format(value); }
-function currency(value: number) { return new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(Number(value)); }
-function asString(value: unknown, fallback?: unknown) { return typeof value === "string" ? value : typeof fallback === "string" ? fallback : ""; }
+function asString(value: unknown, fallback?: unknown) { if (typeof value === "string" && value.trim()) return value; if (typeof fallback === "string") return fallback; return typeof value === "string" ? value : ""; }
+function taskActivityLabel(action: string) { return ({ task_created: "Task dibuat", status_changed: "Status task diperbarui", assignee_changed: "PIC task diperbarui", deadline_changed: "Tenggat task diperbarui" } as Record<string, string>)[action] ?? "Aktivitas task"; }
+function taskActivityDetail(action: string, title: string, oldValue: unknown, newValue: unknown) {
+  const previous = typeof oldValue === "string" ? oldValue : "";
+  const next = typeof newValue === "string" ? newValue : "";
+  if (action === "status_changed" && previous && next) return `${title} · ${detailStatusLabel(previous)} → ${detailStatusLabel(next)}`;
+  if (action === "deadline_changed" && previous && next) return `${title} · ${previous} → ${next}`;
+  return title;
+}
 type WorkspaceSupabase = NonNullable<Awaited<ReturnType<typeof getActiveWorkspaceContext>>>["supabase"];
-async function BriefHistory({ supabase, briefId }: { supabase: WorkspaceSupabase; briefId: string }) { const { data } = await supabase.from("client_brief_versions").select("id,version_number,created_at").eq("client_brief_id", briefId).order("version_number", { ascending: false }).limit(20); return data?.length ? <ul className="workspace-compact-list">{data.map(row => <li key={row.id}><span>Version {row.version_number}</span><time>{new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeZone: "Asia/Jakarta" }).format(new Date(row.created_at))}</time></li>)}</ul> : <p>Belum ada versi sebelumnya.</p>; }
+async function BriefHistory({ supabase, briefId }: { supabase: WorkspaceSupabase; briefId: string }) { const { data } = await supabase.from("client_brief_versions").select("id,version_number,created_at").eq("client_brief_id", briefId).order("version_number", { ascending: false }).limit(20); return data?.length ? <ul className="workspace-compact-list">{data.map(row => <li key={row.id}><span>Versi {row.version_number}</span><time>{new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeZone: "Asia/Jakarta" }).format(new Date(row.created_at))}</time></li>)}</ul> : <p>Belum ada versi sebelumnya.</p>; }

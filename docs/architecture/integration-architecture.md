@@ -14,13 +14,13 @@ Gunakan satu akun Google khusus BABE AGENCY. OAuth refresh token, client secret,
 
 Kontrak adapter yang disarankan:
 
-- `ensureAgencyFolders()` — idempotent, mengembalikan external folder IDs yang dicatat di settings.
-- `ensureClientFolder(clientId)` — memastikan mapping database-to-Drive; nama folder bukan key.
-- `uploadObject(source, destination, checksum, idempotencyKey)` — upload/retry tanpa duplikasi.
-- `getMetadata(fileId)` dan `createDownloadAccess(fileId, actor)` — metadata minimal, otorisasi dilakukan aplikasi.
-- `listChildren(folderId, pageToken, filters)` — pagination Drive API; tidak memuat semua folder sekaligus.
-- `selectExternalFile(fileId, clientId, contentId)` — validasi file dan scope, lalu simpan reference di Asset Library.
-- `archiveOrTrash(fileId, retentionPolicy)` — soft archive di DB lebih dulu; hapus provider hanya sesuai retention policy.
+- `ensureAgencyFolders()` - idempotent, mengembalikan external folder IDs yang dicatat di settings.
+- `ensureClientFolder(clientId)` - memastikan mapping database-to-Drive; nama folder bukan key.
+- `uploadObject(source, destination, checksum, idempotencyKey)` - upload/retry tanpa duplikasi.
+- `getMetadata(fileId)` dan `createDownloadAccess(fileId, actor)` - metadata minimal, otorisasi dilakukan aplikasi.
+- `listChildren(folderId, pageToken, filters)` - pagination Drive API; tidak memuat semua folder sekaligus.
+- `selectExternalFile(fileId, clientId, contentId)` - validasi file dan scope, lalu simpan reference di Asset Library.
+- `archiveOrTrash(fileId, retentionPolicy)` - soft archive di DB lebih dulu; hapus provider hanya sesuai retention policy.
 
 Usulan struktur Drive:
 

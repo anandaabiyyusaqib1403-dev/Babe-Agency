@@ -2,19 +2,43 @@
 
 ## Status dan scope
 
-**Kondisi aktual:** repo memiliki invoice, invoice items, payments, revisions, activity events, billing profile, dan ringkasan invoice. Itu bukan general ledger dan tidak menyediakan chart of accounts atau double-entry.
+**Kondisi baseline:** repo memiliki invoice, invoice items, payments, revisions, activity events, billing profile, dan ringkasan invoice. Itu bukan general ledger dan tidak menyediakan chart of accounts atau double-entry.
 
-**Target:** domain finance terisolasi yang menjadi sumber kebenaran untuk posted financial facts. Invoice module tetap menjadi dokumen/piutang dan berintegrasi melalui explicit source references. Ini rancangan; tidak ada tabel finance yang dibuat pada tahap ini.
+**Implementasi lokal:** `supabase/migrations/20261108185000_studio_finance.sql` menambahkan ledger cash-basis sederhana untuk akun, kategori, transaksi, capability grants, audit, saldo turunan, agregasi laporan, dan audit ekspor. Migrasi ini belum diterapkan ke Supabase. Catatan rekonsiliasi migrasi dan kesiapan backup/restore tetap memblokir perubahan remote; jangan menjalankannya sampai gate tersebut diselesaikan.
 
-## Batas domain
+**Verifikasi remote (2026-11-08):** koneksi Supabase produksi dan Finance tables/view/RPC terverifikasi ada; migration ledger tidak mencatat `20261108185000_studio_finance.sql` sebagai diterapkan. Penyebab error Arus Kas telah diisolasi: `get_finance_cash_flow` gagal dengan SQLSTATE `42703`, karena CTE `selected_accounts` tidak memilih kolom `name` tetapi `ledger_rows` membaca `a.name`. Kolom `finance_accounts.name` ada di database; perbaikannya adalah menambahkan `name` ke proyeksi CTE. Migration aditif `20261108220000_cash_flow_rpc_fix.sql` diterapkan dan diverifikasi pada produksi; hanya fungsi RPC yang diganti dan migration ledger yang diperbaiki.
 
-- Finance owns accounts, financial periods, transaction intake, journal entries/lines, allocations, reconciliation, approvals, closing, report snapshots, and finance audit events.
+Ada drift skema terpisah: `finance_transactions` remote tidak memiliki `posted_by` atau `posted_at`, walaupun file lokal `20261108185000_studio_finance.sql` mendeklarasikannya. `CREATE TABLE IF NOT EXISTS` tidak menambahkan kolom ke tabel yang sudah ada; jangan gunakan migration penuh itu untuk rekonsiliasi. Perlu rekonsiliasi migration ledger dan pemeriksaan constraint/trigger sebelum setiap perubahan berikutnya. Jangan mengarang actor atau waktu posting historis untuk backfill.
+
+**Batas MVP:** hanya IDR; transaksi pemasukan, pengeluaran, dan transfer aktual. Transaksi dibuat sebagai draft, draft dapat diedit dengan capability khusus, posting mencatat actor/waktu dan membuat transaksi immutable, sedangkan void memerlukan alasan dan audit. Hanya transaksi posted yang memengaruhi saldo. Tidak ada invoice/payment bridge, payroll, bank API, jurnal double-entry, accrual, period closing, atau upload bukti baru. Invoice dan payment existing tetap domain terpisah agar tidak terhitung ganda.
+
+Finance access diberikan per kapabilitas dan default-nya ditolak. Owner hanya dapat mengelola grant; status owner/admin tidak otomatis memberi akses baca atau mutasi keuangan. Grant hanya dapat diberikan kepada anggota aktif lain; aplikasi dan RLS menolak grant ke akun pemberi sendiri.
+
+## Snapshot laporan finansial dan ekspor
+
+Migration lokal `20261108223200_finance_report_snapshots.sql` menyiapkan `finance_reports`, versi snapshot immutable, antrean ekspor PDF/XLSX/CSV, RPC finalisasi/queue/claim, RLS report-read/export, dan bucket privat `finance-report-exports`. Finalisasi mengambil summary, cash flow, dan transaksi posted dalam satu statement sumber sebelum menyimpan snapshot SHA-256. Worker existing membuat semua format dari snapshot versi yang sama dan menyimpan ekspor di bucket privat; PDF memerlukan Chromium yang tersedia dan `CHROMIUM_EXECUTABLE_PATH` pada worker.
+
+**Verifikasi remote (2026-11-09):** akar kegagalan arsip dikonfirmasi melalui PostgREST: `finance_reports`, `finance_report_versions`, dan `finance_report_exports` tidak ditemukan (PGRST205). Migration snapshot diterapkan secara terpisah setelah preflight schema, lalu dicatat sebagai applied. Verifikasi sesudahnya mengonfirmasi ketiga tabel tersedia, RLS aktif, trigger versi immutable terpasang, dan policy storage mensyaratkan `finance.report.export`. Tidak ada transaksi atau akun yang diubah; migration ledger `20261108185000_studio_finance.sql` dan migration Finance lain yang pending tidak diterapkan.
+
+Jangan gunakan `db push` untuk menerapkan migrasi Finance lain yang masih pending. Endpoint ekspor langsung dari data live telah dipensiunkan (HTTP 410); ekspor hanya tersedia dari halaman versi snapshot final dan memerlukan `finance.report.export`. Generated files belum ditautkan ke Document Center/Google Drive: policy dokumen saat ini mengizinkan anggota aktif membaca metadata agency-wide, sehingga linkage tanpa desain authorization lanjutan dapat membocorkan metadata laporan finansial.
+
+## Batas domain target
+
+- The longer-term finance domain may own accounts, financial periods, journal entries/lines, allocations, reconciliation, approvals, closing, report snapshots, and finance audit events. The local MVP implements accounts, cash transactions, audit events, and derived reports only.
 - Client/Project owns its identity. Finance stores foreign-key dimensions to that identity but does not copy client master data.
 - Documents owns attachment metadata and file status. Finance stores document IDs/references.
 - Invoice owns issued invoice snapshots/payment document workflow. An adapter maps issue/payment events to finance source events; finance decides journal posting policy and idempotency.
 - Creative content has no authority to read or write finance data except approved aggregate read models if future product policy permits.
 
-## Konsep data yang direkomendasikan
+## Model yang diterapkan dan target lanjutan
+
+MVP memakai satu record transaksi dengan akun sumber dan opsional akun tujuan. Transaksi dibuat sebagai draft lalu diposting melalui operasi atomik yang mencatat actor dan waktu; draft tidak memengaruhi saldo. Transfer adalah satu record yang memengaruhi dua saldo secara atomik dan tidak masuk pemasukan/pengeluaran. Saldo akun dihitung dari saldo awal dan transaksi posted, bukan disimpan sebagai angka mutable. Draft edits, posting, dan void mempertahankan riwayat audit; posted record hanya dapat dinonaktifkan melalui void beralasan.
+
+`project_reference` adalah teks opsional karena schema saat ini tidak menyediakan entitas project yang dapat direlasikan. Bukti hanya dapat direferensikan ke dokumen finance milik uploader; alur upload/download privat belum diimplementasikan.
+
+## Konsep data target lanjutan
+
+The following is a future-state proposal, not the current MVP schema. Some table names overlap, but the implemented fields and invariants differ.
 
 | Entity | Fungsi / invariant |
 |---|---|
@@ -29,7 +53,7 @@
 | `financial_report_snapshots` | Immutable report request: basis, period, currency, filters, cutoff, allocation method, source entry IDs/version, generated time and requester. |
 | `finance_audit_events` | Append-only create/edit/submit/approve/post/reverse/close/reopen/export/reconcile events. |
 
-Exact names/normal forms are subject to a schema design review before any migration.
+Target double-entry names and normal forms tetap memerlukan schema design review tersendiri. Target tersebut bukan bagian dari migration MVP.
 
 ## Double-entry posting
 

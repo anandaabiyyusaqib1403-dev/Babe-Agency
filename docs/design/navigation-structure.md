@@ -6,11 +6,9 @@
 |---|---|---|---|
 | Studio | Studio Overview | `/dashboard` | Existing data-backed dashboard |
 | Studio | Client Portfolio | `/clients` | Existing client list |
+| Workspace | Weekly Work Planner | `/weekly-planner` | Interactive local-data planner prototype |
 | Creative Workflow | Content Studio | `/content` | Existing planner entry |
-| Content Studio | Idea Bank | `/content/ideas` | Honest placeholder |
 | Content Studio | Content Planner | `/content` | Existing planner |
-| Content Studio | Production Board | `/content/production` | Honest placeholder |
-| Content Studio | Content Library | `/content/library` | Honest placeholder |
 | Creative Workflow | Review & Approval | `/approval` | Existing approval flow |
 | Creative Workflow | Publishing Schedule | `/publishing` | Honest placeholder |
 | Growth & Insights | Performance Insights | `/performance` | Existing performance screen |
@@ -20,7 +18,6 @@
 | Studio Finance | Transactions | `/finance/transactions` | Disabled sidebar entry; safe no-data placeholder route |
 | Studio Finance | Financial Reports | `/finance/reports` | Disabled sidebar entry; safe no-data placeholder route |
 | Studio Finance | Accounts & Categories | `/finance/accounts` | Disabled sidebar entry; safe no-data placeholder route |
-| Studio Resources | Asset Library | `/assets` | Honest placeholder |
 | Studio Resources | Document Archive | `/documents` | Existing document center |
 | Settings | Studio Settings | `/settings` | Existing settings screen |
 
@@ -29,6 +26,9 @@ The tasks route remains available from dashboard links and the task-search/remin
 ## Behavior
 
 - All workspace routes use the same `WorkspaceShell` and `SidebarNavigation`; client detail routes keep the global sidebar.
+- The “Baru dibuka” sidebar group records supported active pathnames, including nested and dynamic detail routes, rather than their parent menu. It stores the latest 15 unique pages with visit timestamps in user-scoped `localStorage`; authentication and unsupported routes are excluded.
+- History entries use the page title and icon associated with the route, link directly to the recorded path, and highlight the active entry. The history area scrolls when its contents exceed the available sidebar height.
+- Weekly Work Planner is a direct, always-visible sidebar destination rather than a child of a collapsible navigation group.
 - Active route matching covers nested client/content/finance detail paths.
 - Groups expand/collapse. Desktop collapse preserves state across navigation through the root `AppShellStateProvider`; collapsed group buttons retain an accessible label and a native title hint.
 - At viewport widths up to 760px, the sidebar becomes a modal drawer. Menu button exposes expanded state; Escape and close control dismiss it; focus is contained and returned to the menu button.

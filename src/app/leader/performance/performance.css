@@ -1,0 +1,514 @@
+.leader-hub-page[data-page="/leader/performance"] .leader-performance-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: .2rem 0 .4rem;
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-performance-header h2 {
+  margin: .35rem 0 .25rem;
+  color: var(--color-brand-ink);
+  font-size: clamp(1.4rem, 2.5vw, 1.85rem);
+  font-weight: var(--weight-bold);
+  letter-spacing: -.03em;
+  line-height: 1.2;
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-performance-header p {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-performance-header-meta {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  flex-wrap: wrap;
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-performance-scope-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: .28rem .7rem;
+  border-radius: 999px;
+  background: var(--color-success-surface);
+  color: var(--color-brand-ink);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  border: 1px solid color-mix(in srgb, var(--color-brand-ink), transparent 85%);
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-performance-period-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: .28rem .65rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--color-border);
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-hub-performance-filters {
+  align-items: end;
+  padding: .9rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-hub-performance-filters label {
+  display: grid;
+  min-width: 8.5rem;
+  flex: 1 1 8.5rem;
+  gap: .3rem;
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-hub-performance-context {
+  margin: -.35rem 0 1rem;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  line-height: 1.55;
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-hub-performance-context strong {
+  color: var(--color-text-secondary);
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-hub-performance-empty-note {
+  display: grid;
+  gap: .2rem;
+  margin: 0 0 1rem;
+  padding: .75rem .85rem;
+  border-left: 3px solid var(--color-info);
+  background: var(--color-info-surface);
+  color: var(--color-info-text);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-hub-performance-trend {
+  display: grid;
+  gap: .75rem;
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-hub-performance-bars {
+  display: grid;
+  max-height: 20rem;
+  gap: .45rem;
+  overflow: auto;
+  padding-right: .25rem;
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-hub-performance-bar-row {
+  display: grid;
+  grid-template-columns: minmax(7.2rem, 9.5rem) minmax(5rem, 1fr) 2.4rem;
+  align-items: center;
+  gap: .65rem;
+  padding: .2rem .35rem;
+  border-radius: var(--radius-sm);
+  transition: background .15s ease;
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-hub-performance-bar-row:hover {
+  background: var(--color-surface-muted);
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-hub-performance-bar-row time {
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-hub-performance-bar-row > span {
+  height: .75rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-surface-muted);
+  border: 1px solid color-mix(in srgb, var(--color-border), transparent 40%);
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-hub-performance-bar-row i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--color-primary), color-mix(in srgb, var(--color-primary), var(--color-brand-ink) 40%));
+  transition: width .25s ease;
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-hub-performance-bar-row strong {
+  color: var(--color-text);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  font-weight: var(--weight-bold);
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-hub-performance-trend > p {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-hub-metrics-compact .leader-hub-metric {
+  min-height: 8.4rem;
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-hub-table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-hub-table-wrap:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-hub-table {
+  min-width: 900px;
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-hub-table td:nth-child(n+3):nth-child(-n+6) {
+  font-variant-numeric: tabular-nums;
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-hub-evaluation-list article > div:first-child {
+  flex-wrap: wrap;
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-hub-evaluation-list article > div:first-child strong {
+  color: var(--color-text);
+  font-size: var(--text-sm);
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-hub-evaluation-list article > div:first-child span {
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+}
+
+.ui-dialog:has(.leader-hub-evaluation-form) {
+  display: flex;
+  max-height: min(90dvh, 52rem);
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+.ui-dialog:has(.leader-hub-evaluation-form) .ui-dialog-header {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 1.1rem 1.25rem;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.leader-hub-evaluation-form {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.leader-hub-evaluation-form .leader-hub-dialog-actions {
+  position: sticky;
+  bottom: -1rem;
+  z-index: 1;
+  margin: 0 -1.15rem -1.15rem;
+  padding: .8rem 1.15rem 1rem;
+  background: var(--color-surface);
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-hub-performance-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: .85rem 1.1rem;
+  border: 1px solid var(--color-border);
+  border-left: 4px solid var(--color-danger);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-hub-performance-error strong {
+  display: block;
+  color: var(--color-brand-ink);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-hub-performance-error p {
+  margin: .2rem 0 0;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+
+@media (max-width: 1115px) {
+  .leader-hub-page[data-page="/leader/performance"] .leader-hub-metrics-compact {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .leader-hub-page[data-page="/leader/performance"] .leader-hub-performance-bar-row {
+    grid-template-columns: minmax(6rem, 7.5rem) minmax(4rem, 1fr) 2.2rem;
+  }
+}
+
+@media (max-width: 768px) {
+  .leader-hub-page[data-page="/leader/performance"] .leader-performance-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .leader-hub-page[data-page="/leader/performance"] .leader-hub-performance-error {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .leader-hub-page[data-page="/leader/performance"] .leader-hub-performance-filters {
+    align-items: stretch;
+  }
+
+  .leader-hub-page[data-page="/leader/performance"] .leader-hub-performance-filters label {
+    min-width: min(100%, 9rem);
+  }
+
+  .leader-hub-page[data-page="/leader/performance"] .leader-hub-performance-filters .ui-button {
+    width: 100%;
+  }
+
+  .leader-hub-page[data-page="/leader/performance"] .leader-hub-performance-bar-row {
+    grid-template-columns: minmax(5.5rem, 6.5rem) 1fr auto;
+    gap: .45rem;
+  }
+
+  .ui-dialog:has(.leader-hub-evaluation-form) {
+    width: 100%;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+}
+
+@media (max-width: 390px) {
+  .leader-hub-page[data-page="/leader/performance"] .leader-hub-metrics-compact {
+    grid-template-columns: 1fr;
+  }
+
+  .leader-hub-page[data-page="/leader/performance"] .leader-hub-performance-filters label {
+    min-width: 100%;
+  }
+
+  .leader-hub-page[data-page="/leader/performance"] .leader-hub-performance-bar-row {
+    grid-template-columns: 4.8rem 1fr auto;
+    font-size: .7rem;
+  }
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-performance-empty {
+  display: grid;
+  min-height: 24.375rem;
+  place-items: center;
+  padding: 3rem 1.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(
+      circle at 50% 20%,
+      color-mix(in srgb, var(--color-success) 6%, transparent),
+      transparent 45%
+    ),
+    var(--color-surface);
+  text-align: center;
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-performance-empty-content {
+  display: flex;
+  width: 100%;
+  max-width: 30rem;
+  flex-direction: column;
+  align-items: center;
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-performance-empty-visual {
+  position: relative;
+  display: grid;
+  width: 11.25rem;
+  height: 8.75rem;
+  place-items: center;
+  margin-bottom: 1.375rem;
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-empty-orbit {
+  position: absolute;
+  border: 1px solid color-mix(in srgb, var(--color-brand-ink) 12%, transparent);
+  border-radius: 50%;
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-empty-orbit-one {
+  width: 8.125rem;
+  height: 8.125rem;
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-empty-orbit-two {
+  width: 10.25rem;
+  height: 10.25rem;
+  border-style: dashed;
+  opacity: .6;
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-empty-team-card {
+  position: relative;
+  display: flex;
+  width: 8.875rem;
+  height: 5.125rem;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  border: 1px solid var(--color-border);
+  border-radius: 1rem;
+  background: var(--color-surface);
+  box-shadow: 0 .75rem 2rem color-mix(in srgb, var(--color-brand-ink) 9%, transparent);
+  transform: rotate(-4deg);
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-empty-avatar {
+  width: 1.6875rem;
+  height: 1.6875rem;
+  border: 3px solid var(--color-surface);
+  border-radius: 50%;
+  background: var(--color-success-surface);
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-empty-avatar-one {
+  background: color-mix(in srgb, var(--color-success) 62%, var(--color-surface));
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-empty-avatar-two {
+  background: color-mix(in srgb, var(--color-success) 26%, var(--color-surface));
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-empty-avatar-three {
+  background: color-mix(in srgb, var(--color-success) 43%, var(--color-surface));
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-empty-plus {
+  position: absolute;
+  right: -.5625rem;
+  bottom: -.5625rem;
+  display: grid;
+  width: 1.8125rem;
+  height: 1.8125rem;
+  place-items: center;
+  border: 3px solid var(--color-surface);
+  border-radius: 50%;
+  background: var(--color-brand-ink);
+  color: var(--color-primary-foreground);
+  font-size: 1.1875rem;
+  font-weight: var(--weight-medium);
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-empty-decoration {
+  position: absolute;
+  width: .4375rem;
+  height: .4375rem;
+  border-radius: 50%;
+  background: var(--color-success);
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-empty-dot-one {
+  top: .75rem;
+  left: 1.75rem;
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-empty-dot-two {
+  top: 2.125rem;
+  right: 1.25rem;
+  width: .3125rem;
+  height: .3125rem;
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-empty-dot-three {
+  bottom: .4375rem;
+  left: 2.625rem;
+  width: .3125rem;
+  height: .3125rem;
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-performance-empty-label {
+  margin-bottom: .625rem;
+  color: var(--color-success-text);
+  font-size: .625rem;
+  font-weight: var(--weight-bold);
+  letter-spacing: .14em;
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-performance-empty h3 {
+  margin: 0;
+  color: var(--color-brand-ink);
+  font-size: clamp(1.3125rem, 3vw, 1.6875rem);
+  font-weight: var(--weight-bold);
+  letter-spacing: -.035em;
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-performance-empty-content > p {
+  max-width: 26.25rem;
+  margin: .75rem 0 1.375rem;
+  color: var(--color-muted);
+  font-size: .8125rem;
+  line-height: 1.75;
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-performance-empty-actions {
+  display: flex;
+  justify-content: center;
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-performance-empty-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  margin-top: 1.5rem;
+  color: var(--color-muted);
+  font-size: .6875rem;
+  line-height: 1.5;
+}
+
+.leader-hub-page[data-page="/leader/performance"] .leader-performance-empty-note > span:first-child {
+  display: grid;
+  width: 1.0625rem;
+  height: 1.0625rem;
+  flex: 0 0 1.0625rem;
+  place-items: center;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 50%;
+  color: var(--color-success-text);
+  font-size: .625rem;
+  font-weight: var(--weight-bold);
+}
+
+@media (max-width: 600px) {
+  .leader-hub-page[data-page="/leader/performance"] .leader-performance-empty {
+    min-height: 21.875rem;
+    padding: 2rem 1.125rem;
+  }
+
+  .leader-hub-page[data-page="/leader/performance"] .leader-performance-empty-content > p {
+    font-size: .75rem;
+  }
+
+  .leader-hub-page[data-page="/leader/performance"] .leader-performance-empty-note {
+    align-items: flex-start;
+    text-align: left;
+  }
+}

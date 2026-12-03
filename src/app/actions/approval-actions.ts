@@ -20,14 +20,14 @@ export async function submitContentForReviewAction(form: FormData) {
     ctx.supabase.from("agency_members").select("id").eq("id", reviewerId).eq("is_active", true).maybeSingle(),
   ]);
   if (!content || !reviewer) redirect("/approval?error=Content%20or%20reviewer%20is%20unavailable.");
-  if (!["internal_review", "client_review", "review", "production", "in_production"].includes(content.workflow_status)) redirect("/approval?error=Move%20content%20to%20review%20before%20submitting.");
-  const { data: existing } = await ctx.supabase.from("content_approvals").select("id").eq("content_id", contentId).eq("approval_status", "pending").maybeSingle();
-  if (existing) redirect(`/approval/${existing.id}`);
-  const { data, error } = await ctx.supabase.from("content_approvals").insert({ content_id: contentId, reviewer_id: reviewerId, created_by: ctx.user.id, approval_status: "pending" }).select("id").single();
+  const stage = text(form, "review_stage");
+  if (!["internal", "client"].includes(stage)) redirect("/approval?error=Pilih%20tahap%20review.");
+  const { data, error } = await ctx.supabase.rpc("submit_workflow_review", { p_content_id: contentId, p_reviewer_id: reviewerId, p_stage: stage });
   if (error || !data) redirect("/approval?error=Could%20not%20submit%20this%20content%20for%20review.");
   revalidatePath("/approval");
   revalidatePath(`/content/${contentId}`);
-  redirect(`/approval/${data.id}`);
+  revalidatePath("/content");
+  redirect(`/approval/${data}`);
 }
 
 export async function reviewContentAction(approvalId: string, form: FormData) {
@@ -56,5 +56,6 @@ export async function reviewContentAction(approvalId: string, form: FormData) {
   revalidatePath("/approval");
   revalidatePath(`/approval/${approvalId}`);
   revalidatePath(`/content/${currentApproval.content_id}`);
+  revalidatePath("/content"); revalidatePath("/publishing");
   redirect(`/approval/${approvalId}?saved=1`);
 }

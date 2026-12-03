@@ -1,0 +1,529 @@
+/* =========================================================
+   BABE AGENCY - LEADER HUB / TEAM MANAGEMENT
+   UI refinement
+   Scope: /leader/team only
+========================================================= */
+
+.leader-hub-page[data-page="/leader/team"] {
+  --team-radius: 14px;
+  --team-radius-sm: 9px;
+  --team-gap: 1rem;
+}
+
+/* Page layout */
+.leader-hub-page[data-page="/leader/team"] .leader-hub-stack {
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-panel {
+  padding: clamp(1rem, 2vw, 1.4rem);
+  border-radius: var(--team-radius);
+  min-width: 0;
+}
+
+/* Header and section hierarchy */
+.leader-hub-page[data-page="/leader/team"] .leader-hub-panel h2,
+.leader-hub-page[data-page="/leader/team"] .leader-hub-panel h3 {
+  letter-spacing: -0.025em;
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-panel > p {
+  color: var(--color-muted);
+  line-height: 1.65;
+}
+
+/* Summary metrics */
+.leader-hub-page[data-page="/leader/team"] .leader-hub-member-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 0.9rem 0 1.1rem;
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-member-summary .leader-hub-metric {
+  padding: 0.85rem 1rem;
+  border-radius: var(--team-radius);
+  min-width: 0;
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-member-summary .leader-hub-metric-mark {
+  width: 1.7rem;
+  height: 1.7rem;
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-member-summary .leader-hub-metric > p {
+  margin-top: 0.55rem;
+  font-size: var(--text-xs);
+  line-height: 1.45;
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-member-summary .leader-hub-metric > strong {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 1.45rem;
+  line-height: 1.2;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Main toolbar */
+.leader-hub-page[data-page="/leader/team"] .leader-hub-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin: 1rem 0;
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-search {
+  flex: 1 1 17rem;
+  min-width: min(100%, 14rem);
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-search .ui-input {
+  width: 100%;
+  min-height: 2.75rem;
+  border-radius: var(--team-radius-sm);
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-toolbar > .ui-select {
+  flex: 0 1 10rem;
+  min-width: 9rem;
+  min-height: 2.75rem;
+}
+
+/* Tabs and view switcher */
+.leader-hub-page[data-page="/leader/team"] .leader-hub-panel [role="tablist"] {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface-muted);
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-panel [role="tab"] {
+  min-height: 2.25rem;
+  padding: 0.45rem 0.8rem;
+  border-radius: 7px;
+  font-size: var(--text-sm);
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-panel [role="tab"][aria-selected="true"] {
+  background: var(--color-surface);
+  color: var(--color-primary);
+  box-shadow: 0 1px 3px rgb(15 23 42 / 8%);
+}
+
+/* Team cards */
+.leader-hub-page[data-page="/leader/team"] .leader-hub-team-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 14rem;
+  padding: 1.1rem;
+  border-radius: var(--team-radius);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-team-card:hover {
+  border-color: var(--color-focus-ring);
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-team-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-team-count {
+  min-width: 4.5rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-team-count small {
+  display: block;
+  max-width: 7rem;
+  white-space: normal;
+  line-height: 1.4;
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-team-leaders {
+  display: grid;
+  gap: 0.3rem;
+  margin-top: 0.85rem;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-team-leaders strong {
+  color: var(--color-text-secondary);
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-team-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: auto;
+  padding-top: 1rem;
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-team-card-foot > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.45rem;
+}
+
+/* Team grid */
+.leader-hub-page[data-page="/leader/team"] .leader-hub-panel .leader-hub-team-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+/* Directory table */
+.leader-hub-page[data-page="/leader/team"] .leader-hub-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 11px;
+  scrollbar-width: thin;
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-table-wrap table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--text-sm);
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-table-wrap th {
+  padding: 0.8rem 0.85rem;
+  background: var(--color-surface-muted);
+  color: var(--color-muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.035em;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-table-wrap td {
+  padding: 0.85rem;
+  border-top: 1px solid var(--color-border);
+  vertical-align: middle;
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-table-wrap tbody tr {
+  transition: background 120ms ease;
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-table-wrap tbody tr:hover {
+  background: var(--color-surface-muted);
+}
+
+/* Access scope notice */
+.leader-hub-page[data-page="/leader/team"] .leader-hub-panel [role="note"] {
+  padding: 0.75rem 0.9rem;
+  border-left: 2px solid var(--color-border-strong, var(--color-border));
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  line-height: 1.65;
+}
+
+/* Empty states */
+.leader-hub-page[data-page="/leader/team"] .leader-hub-empty,
+.leader-hub-page[data-page="/leader/team"] .leader-hub-empty-state {
+  padding: clamp(1.25rem, 3vw, 2rem);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--team-radius);
+  background: var(--color-surface-muted);
+  text-align: left;
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-empty h3,
+.leader-hub-page[data-page="/leader/team"] .leader-hub-empty-state h3 {
+  margin-bottom: 0.4rem;
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-empty p,
+.leader-hub-page[data-page="/leader/team"] .leader-hub-empty-state p {
+  max-width: 42rem;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  line-height: 1.65;
+}
+
+/* Dialogs and member picker */
+.leader-hub-page[data-page="/leader/team"] .leader-hub-team-dialog-summary {
+  display: grid;
+  justify-items: start;
+  gap: 0.55rem;
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-leader-management {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-leader-management > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-member-picker {
+  display: grid;
+  max-height: 15rem;
+  overflow: auto;
+  gap: 0.35rem;
+  padding: 0.55rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--team-radius-sm);
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-picked-count {
+  position: sticky;
+  top: -0.55rem;
+  z-index: 1;
+  padding: 0.4rem;
+  background: var(--color-surface);
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-member-option {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.55rem;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-member-option:hover {
+  background: var(--color-surface-muted);
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-member-option > span {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-member-option small {
+  color: var(--color-muted);
+  font-weight: 400;
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-member-option input:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* Focus states */
+.leader-hub-page[data-page="/leader/team"] button:focus-visible,
+.leader-hub-page[data-page="/leader/team"] a:focus-visible,
+.leader-hub-page[data-page="/leader/team"] input:focus-visible,
+.leader-hub-page[data-page="/leader/team"] select:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* Tablet */
+@media (max-width: 900px) {
+  .leader-hub-page[data-page="/leader/team"] .leader-hub-member-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .leader-hub-page[data-page="/leader/team"] .leader-hub-panel .leader-hub-team-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Mobile */
+@media (max-width: 760px) {
+  .leader-hub-page[data-page="/leader/team"] .leader-hub-stack {
+    gap: 0.9rem;
+  }
+
+  .leader-hub-page[data-page="/leader/team"] .leader-hub-panel {
+    padding: 0.95rem;
+  }
+
+  .leader-hub-page[data-page="/leader/team"] .leader-hub-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .leader-hub-page[data-page="/leader/team"] .leader-hub-search,
+  .leader-hub-page[data-page="/leader/team"] .leader-hub-toolbar > .ui-select {
+    flex: 1 1 auto;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+  }
+
+  .leader-hub-page[data-page="/leader/team"] .leader-hub-member-summary {
+    gap: 0.6rem;
+  }
+
+  .leader-hub-page[data-page="/leader/team"] .leader-hub-member-summary .leader-hub-metric {
+    padding: 0.75rem;
+  }
+
+  .leader-hub-page[data-page="/leader/team"] .leader-hub-team-card {
+    min-height: 0;
+  }
+
+  .leader-hub-page[data-page="/leader/team"] .leader-hub-team-card-foot {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .leader-hub-page[data-page="/leader/team"] .leader-hub-team-card-foot > div {
+    justify-content: flex-start;
+  }
+
+  .leader-hub-page[data-page="/leader/team"] .leader-hub-table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .leader-hub-page[data-page="/leader/team"] .leader-hub-table-wrap table {
+    min-width: 650px;
+  }
+}
+
+/* Existing team directory and scope treatments */
+.leader-hub-page[data-page="/leader/team"] .leader-hub-team-scope-metrics {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-team-scope-note {
+  margin: 0;
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-team-section-copy {
+  margin: -0.25rem 0 1rem;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-search > span:not(.visually-hidden) {
+  display: grid;
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: 0 0 auto;
+  place-items: center;
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-search svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-table-wrap:focus-visible {
+  outline: 3px solid var(--color-focus-ring);
+  outline-offset: 3px;
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-hub-empty-inline {
+  margin-top: 0.9rem;
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-team-filter-note {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0 0 0.8rem;
+  padding: 0.65rem 0.8rem;
+  border-left: 2px solid var(--color-border-strong);
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-team-filter-note strong {
+  color: var(--color-text-secondary);
+  font-weight: var(--weight-semibold);
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-team-filter-note p {
+  margin: 0;
+}
+
+.leader-hub-page[data-page="/leader/team"] .leader-team-table-hint {
+  display: none;
+}
+
+.leader-team-form .leader-hub-dialog-actions {
+  position: sticky;
+  bottom: -0.75rem;
+  z-index: 1;
+  margin-top: 0.15rem;
+  padding: 0.65rem 0 0.25rem;
+  background: var(--color-surface);
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .leader-hub-page[data-page="/leader/team"] *,
+  .leader-hub-page[data-page="/leader/team"] *::before,
+  .leader-hub-page[data-page="/leader/team"] *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (max-width: 760px) {
+  .leader-hub-page[data-page="/leader/team"] .leader-team-section-copy {
+    margin-bottom: 0.8rem;
+  }
+
+  .leader-hub-page[data-page="/leader/team"] .leader-hub-toolbar > .leader-hub-search {
+    flex-basis: 100%;
+  }
+
+  .leader-hub-page[data-page="/leader/team"] .leader-hub-pagination > div {
+    width: 100%;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+
+  .leader-hub-page[data-page="/leader/team"] .leader-team-table-hint {
+    display: block;
+    margin: 0.7rem 0 0.3rem;
+    color: var(--color-muted);
+    font-size: var(--text-xs);
+  }
+
+  .leader-team-form {
+    gap: 0.35rem;
+    padding: 0.35rem 0.8rem 1rem;
+  }
+
+  .leader-team-form .ui-textarea {
+    min-height: 4rem;
+  }
+}
+
+@media (max-width: 380px) {
+  .leader-hub-page[data-page="/leader/team"] .leader-hub-team-scope-metrics {
+    grid-template-columns: 1fr;
+  }
+}

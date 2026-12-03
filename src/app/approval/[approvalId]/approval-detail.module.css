@@ -1,0 +1,141 @@
+.page .reviewLayout {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.decisionPanel {
+  border-inline-start: 4px solid var(--color-primary);
+}
+
+.decisionHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.875rem;
+  margin-bottom: 1.25rem;
+}
+
+.decisionHeader > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.decisionHeader h2 {
+  margin: 0 0 0.35rem;
+}
+
+.decisionHeader > .decisionIcon {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: 0 0 2.75rem;
+  place-items: center;
+  border-radius: var(--radius-md);
+  background: var(--color-accent);
+  color: var(--color-primary);
+}
+
+.decisionHeader > .workspace-status-badge {
+  margin-inline-start: auto;
+  align-self: flex-start;
+}
+
+.decisionEyebrow {
+  margin: 0 0 0.25rem;
+  color: var(--color-primary);
+  font-size: 0.6875rem;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+}
+
+.decisionReviewer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+.decisionReviewer strong {
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+
+.contentId {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-family: var(--font-family-mono);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.decisionForm {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  margin-top: 0;
+}
+
+.feedbackField {
+  display: grid;
+  min-width: 0;
+  gap: 0.5rem;
+}
+
+.feedbackField label {
+  display: grid;
+  gap: 0.25rem;
+  color: var(--color-text-primary);
+  font-size: var(--text-sm);
+  font-weight: 650;
+}
+
+.feedbackField label span {
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 400;
+}
+
+.feedbackField textarea {
+  min-height: 7rem;
+  resize: vertical;
+}
+
+.decisionActions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 0.625rem;
+}
+
+.decisionActions > :first-child {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 900px) {
+  .decisionForm {
+    grid-template-columns: minmax(0, 1.3fr) minmax(16rem, 0.9fr);
+    gap: 0.75rem 1rem;
+  }
+
+  .decisionActions {
+    grid-column: 2;
+  }
+}
+
+@media (min-width: 1200px) {
+  .page .reviewLayout {
+    grid-template-columns: minmax(0, 1.7fr) minmax(300px, 0.8fr);
+  }
+}
+
+@media (max-width: 700px) {
+  .decisionHeader {
+    align-items: flex-start;
+  }
+
+  .decisionHeader > .workspace-status-badge {
+    margin-inline-start: 0;
+  }
+}
