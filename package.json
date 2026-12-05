@@ -16,6 +16,8 @@
     "worker:staging": "node scripts/worker-launcher.mjs staging",
     "check:web-push": "node scripts/check-web-push-config.mjs",
     "test:worker-environment": "node --test scripts/worker-environment.test.mjs",
+    "test:push-registration": "node --experimental-strip-types --test scripts/push-registration.test.mjs",
+    "test:push-subscription-route": "node --experimental-strip-types --experimental-test-module-mocks --test scripts/push-subscription-route.test.mjs",
     "test:staging-browser-env": "node --test scripts/staging-browser-test-environment.test.mjs",
     "test:staging-browser-network": "node --test scripts/staging-browser-network-isolation.test.mjs",
     "test:staging-app-config": "node --test scripts/run-staging-app.test.mjs scripts/public-env.test.mjs",

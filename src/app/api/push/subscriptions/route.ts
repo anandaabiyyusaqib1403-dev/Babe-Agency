@@ -1,7 +1,14 @@
 import { createClient } from "@/lib/supabase/server";
+import { createPushSubscriptionPayload } from "@/lib/push-subscription-payload";
 import { z } from "zod";
 
-const schema = z.object({ endpoint: z.string().url().max(2048).refine(value => new URL(value).protocol === "https:"), keys: z.object({ p256dh: z.string().min(20).max(200), auth: z.string().min(10).max(100) }) });
+const schema = z.object({ endpoint: z.string().url().max(2048).refine(value => {
+  try {
+    return new URL(value).protocol === "https:";
+  } catch {
+    return false;
+  }
+}), keys: z.object({ p256dh: z.string().min(20).max(200), auth: z.string().min(10).max(100) }) });
 
 function logSubscriptionFailure(event: string, code: string | null) {
   console.error(JSON.stringify({ event, code }));
@@ -22,7 +29,10 @@ export async function POST(request: Request) {
   if (!user) return Response.json({ error: "unauthorized" }, { status: 401 });
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "invalid_subscription" }, { status: 400 });
-  const { error } = await supabase.from("push_subscriptions").upsert({ member_id: user.id, endpoint: parsed.data.endpoint, p256dh: parsed.data.keys.p256dh, auth: parsed.data.keys.auth, updated_at: new Date().toISOString() }, { onConflict: "endpoint" });
+  const { error } = await supabase.from("push_subscriptions").upsert(
+    createPushSubscriptionPayload(user.id, parsed.data.endpoint, parsed.data.keys),
+    { onConflict: "endpoint" },
+  );
   if (error) {
     logSubscriptionFailure("push_subscription_save_failed", error.code);
     return Response.json({ error: "subscription_save_failed" }, { status: 500 });

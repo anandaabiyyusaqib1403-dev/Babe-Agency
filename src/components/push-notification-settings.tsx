@@ -1,8 +1,52 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import {
+  awaitActivePushServiceWorker,
+  decodeVapidPublicKey,
+  getOrCreatePushSubscription,
+  getPushApiFailureCode,
+  getPushSubscriptionFailureCode,
+  PushRegistrationFailure,
+  requestPushPermission,
+  type PushRegistrationFailureCode,
+} from "@/lib/push-registration";
 
 type PermissionState = NotificationPermission | "unsupported" | "checking";
+
+function failureMessage(code: PushRegistrationFailureCode) {
+  switch (code) {
+    case "invalid_vapid_public_key":
+      return "Kunci VAPID publik tidak valid. Hubungi administrator BABE AGENCY.";
+    case "notification_permission_failed":
+      return "Browser gagal memproses permintaan izin notifikasi. Periksa pengaturan browser lalu coba lagi.";
+    case "service_worker_registration_failed":
+      return "Service Worker gagal didaftarkan. Periksa koneksi lalu muat ulang halaman.";
+    case "service_worker_activation_failed":
+      return "Service Worker belum aktif pada cakupan situs ini. Muat ulang halaman lalu coba lagi.";
+    case "push_service_unavailable":
+      return "Push Service browser tidak tersedia atau menolak pendaftaran. Periksa koneksi browser dan coba lagi.";
+    case "authentication_required":
+      return "Sesi login berakhir. Masuk kembali sebelum mendaftarkan perangkat.";
+    case "subscription_status_unavailable":
+      return "Status pendaftaran perangkat tidak dapat dimuat dari server. Muat ulang halaman untuk memeriksa kembali.";
+    case "subscription_persistence_failed":
+      return "Subscription browser berhasil dibuat, tetapi server gagal menyelesaikan pendaftaran perangkat. Muat ulang untuk memeriksa statusnya.";
+    case "push_subscription_failed":
+      return "Browser gagal membuat subscription push. Periksa izin notifikasi lalu coba lagi.";
+  }
+}
+
+async function responseErrorCode(response: Response): Promise<string | null> {
+  try {
+    const body: unknown = await response.json();
+    return typeof body === "object" && body !== null && "error" in body && typeof body.error === "string"
+      ? body.error
+      : null;
+  } catch {
+    return null;
+  }
+}
 
 export function PushNotificationSettings({ publicKey }: { publicKey: string }) {
   const [permission, setPermission] = useState<PermissionState>("checking");
@@ -22,14 +66,17 @@ export function PushNotificationSettings({ publicKey }: { publicKey: string }) {
           ? "Izin diblokir"
           : "Belum diizinkan";
 
-  async function refresh() {
-    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) { setPermission("unsupported"); return; }
+  async function refresh(): Promise<boolean> {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) { setPermission("unsupported"); return false; }
     try {
       setPermission(Notification.permission);
       const registration = await navigator.serviceWorker.getRegistration("/");
       setThisDeviceEnabled(Boolean(await registration?.pushManager.getSubscription()));
       const response = await fetch("/api/push/subscriptions", { cache: "no-store" });
-      if (!response.ok) throw new Error("subscription_status_unavailable");
+      if (!response.ok) {
+        setMessage(failureMessage(getPushApiFailureCode(response.status, await responseErrorCode(response), "status")));
+        return false;
+      }
       const result: unknown = await response.json();
       if (typeof result !== "object" || result === null || !("count" in result) || typeof result.count !== "number") {
         throw new Error("invalid_subscription_status");
@@ -44,26 +91,55 @@ export function PushNotificationSettings({ publicKey }: { publicKey: string }) {
 
   useEffect(() => { void refresh(); }, []);
 
-  function decodeKey(value: string) {
-    const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
-    return Uint8Array.from(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "=")), char => char.charCodeAt(0));
-  }
-
   async function enable() {
     setBusy(true); setMessage("");
     try {
-      if (!publicKey) throw new Error("Push belum dikonfigurasi oleh administrator.");
-      const result = await Notification.requestPermission(); setPermission(result);
+      if (!publicKey.trim()) throw new PushRegistrationFailure("invalid_vapid_public_key");
+      const applicationServerKey = await decodeVapidPublicKey(publicKey.trim());
+      const result = await requestPushPermission(() => Notification.requestPermission()); setPermission(result);
       if (result !== "granted") { setMessage(result === "denied" ? "Izin diblokir browser. Ubah izin notifikasi untuk situs ini melalui pengaturan browser." : "Izin notifikasi belum diberikan."); return; }
-      const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
-      const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: decodeKey(publicKey) });
-      const response = await fetch("/api/push/subscriptions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(subscription.toJSON()) });
-      if (!response.ok) throw new Error("Perangkat ini belum dapat didaftarkan untuk notifikasi push.");
+      let registration: ServiceWorkerRegistration;
+      try {
+        registration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+      } catch {
+        throw new PushRegistrationFailure("service_worker_registration_failed");
+      }
+      const expectedScope = new URL("/", window.location.origin).href;
+      if (registration.scope !== expectedScope) {
+        throw new PushRegistrationFailure("service_worker_registration_failed");
+      }
+      const activeRegistration = await awaitActivePushServiceWorker(navigator.serviceWorker.ready, expectedScope);
+      let subscription: PushSubscription;
+      try {
+        subscription = await getOrCreatePushSubscription(activeRegistration.pushManager, applicationServerKey);
+      } catch (error) {
+        throw new PushRegistrationFailure(getPushSubscriptionFailureCode(error));
+      }
+      const serializedSubscription = subscription.toJSON();
+      if (!serializedSubscription.endpoint || !serializedSubscription.keys?.p256dh || !serializedSubscription.keys.auth) {
+        throw new PushRegistrationFailure("push_subscription_failed");
+      }
+      let response: Response;
+      try {
+        response = await fetch("/api/push/subscriptions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(serializedSubscription),
+        });
+      } catch {
+        throw new PushRegistrationFailure("subscription_persistence_failed");
+      }
+      if (!response.ok) {
+        throw new PushRegistrationFailure(
+          getPushApiFailureCode(response.status, await responseErrorCode(response)),
+        );
+      }
       const statusLoaded = await refresh();
-      setMessage(statusLoaded
-        ? "Notifikasi push aktif di perangkat ini."
-        : "Perangkat tersimpan, tetapi status pendaftaran belum dapat dimuat.");
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Notifikasi push tidak dapat diaktifkan."); }
+      if (statusLoaded) setMessage("Notifikasi push aktif di perangkat ini.");
+    } catch (error) {
+      const code = error instanceof PushRegistrationFailure ? error.code : "push_subscription_failed";
+      setMessage(failureMessage(code));
+    }
     finally { setBusy(false); }
   }
 
